@@ -1,0 +1,570 @@
+KOLBIN - POŽADAVKY NA SYSTÉM
+iOS aplikace pro správu investic | maturitní práce
+Swift, SwiftUI, SwiftData, Supabase | verze 2.2 | 13. 11. 2026
+
+
+O ČEM TENTO DOKUMENT JE
+=======================
+
+Vymezuje, co aplikace umět má a co umět nemá. U každé funkce je
+uvedeno, kdy se považuje za hotovou - "hotovo" je jinak příliš
+pružný pojem.
+
+Značky priority:
+
+    NUTNÉ        bez toho práce nesplní zadání
+    DŮLEŽITÉ     výrazně pomůže, ale práce obstojí i bez toho
+    AŽ ZBUDE ČAS udělá se, pokud zbude kapacita
+    NEBUDE       vědomě mimo rozsah
+
+Dokument navazuje na Strukturu databáze 2.2, dokument Externí
+rozhraní 2.2 a návrh obrazovek ve Figmě.
+
+
+ZMĚNY OPROTI VERZI 2.0
+----------------------
+
+  - Aplikace má uživatelské účty a vlastní server: Supabase
+    provozovanou na pronajatém virtuálním serveru (VPS) u českého
+    poskytovatele. Na serveru je celá databáze, telefon si drží jen
+    kopii tržních dat. Přibyla funkce 1. Uživatelský účet, ostatní
+    funkce se proto přečíslovaly.
+  - Funkce Ruční cena vypadla. Aplikace oceňuje jen aktiva, jejichž
+    cenu dodává EODHD (akcie, ETF, kryptoměny).
+  - Uživatel nezadává žádné klíče k datovým rozhraním. Tržní data
+    stahuje server klíči autora jednou pro všechny uživatele
+    a ukládá je do společné mezipaměti. Provoz platí autor.
+  - Kurz ČNB se k transakci neukládá, dohledává se v uloženém
+    kurzovním lístku (funkce 4 a 7).
+  - Grafy mají nově období 1D - průběh ceny aktiva i hodnoty
+    portfolia během dne. Kvůli němu aplikace počítá s tarifem EODHD
+    EOD + Intraday.
+  - Záloha do souboru už není jedinou ochranou proti ztrátě dat,
+    proto klesla na AŽ ZBUDE ČAS.
+  - Ukázkový režim se nabízí po registraci, recenzent App Store
+    dostane testovací účet.
+  - Synchronizace mezi zařízeními už není mimo rozsah - zajišťuje
+    ji server.
+  - Při vývoji běží server zdarma na hostované Supabase Free, ostrý
+    provoz poběží na VPS. Finální build pro App Store sestavuje
+    Xcode Cloud (viz Nefunkční požadavky).
+
+
+K ČEMU APLIKACE JE
+==================
+
+Kdo má investice u jednoho brokera, vidí všechno v jeho aplikaci.
+Problém nastává, když má člověk něco u XTB, něco u Trading 212
+a k tomu kryptoměny na burze - pak nikde nevidí celek.
+
+Kolbin je to jedno místo: celková hodnota, zhodnocení zvlášť za
+každý účet, vývoj v čase, sledované firmy, cenová upozornění,
+shrnutí novinek a podklady pro daňové přiznání.
+
+Aplikace je nativní pro iOS a bude zdarma publikována na App
+Store pro všechny. Uživatel má účet, jeho portfolia a transakce
+jsou uložené na serveru a po přihlášení je má k dispozici na každém
+svém zařízení. Tržní data získává aplikace z vlastního serveru,
+takže uživatel nemusí nic nastavovat ani zadávat žádné klíče (viz
+kapitola Uživatelské účty a umístění dat).
+
+
+ČÍM APLIKACE NENÍ
+-----------------
+
+  - není obchodní platforma - nedá se v ní nic koupit ani prodat
+  - neradí, co koupit - ukazuje čísla, závěry dělá uživatel
+  - neradí v daních - spočítá podklady, ale nenahrazuje poradce
+  - nejsou to data v reálném čase - ceny mohou být zpožděné
+
+
+FUNKCE
+======
+
+1. UŽIVATELSKÝ ÚČET                                        NUTNÉ
+
+Registrace e-mailem a heslem s ověřením e-mailu šestimístným
+kódem, nebo přihlášení přes Apple ID. Dále přihlášení, obnova
+zapomenutého hesla odkazem v e-mailu, odhlášení a smazání účtu
+přímo v aplikaci, které vyžaduje App Store.
+
+Účty spravuje Supabase - hesla ani přihlašovací tokeny nejsou
+v aplikační databázi. Každý uživatel vidí výhradně svoje data, což
+hlídá sama databáze pravidly přístupu k řádkům (RLS), ne jen
+aplikace. Při odhlášení se z telefonu smažou i lokálně uložená data.
+
+Aplikaci lze navíc zamknout Face ID nebo šestimístným PINem, aby
+se do přehledu nedostal nikdo, kdo drží odemčený telefon.
+
+Hotovo, když: data jednoho uživatele nejdou přečíst z účtu jiného
+ani ručně sestaveným dotazem, po přihlášení na druhém zařízení jsou
+portfolia stejná a smazáním účtu zmizí všechna jeho data.
+
+
+2. PORTFOLIA A ÚČTY                                        NUTNÉ
+
+Jedno portfolio = jeden účet u brokera, s vlastním názvem, měnou,
+datem založení a brokerem ze seznamu. Brokera, který v seznamu
+není, lze použít také - portfolio pak na brokera neodkazuje.
+
+Hotovo, když: portfolio jde založit, přejmenovat i smazat,
+a mazání se potvrzuje, protože s ním mizí i transakce. Dvě
+portfolia jednoho uživatele nemohou mít stejný název.
+
+
+3. AKTIVA                                                  NUTNÉ
+
+Akcie, ETF, kryptoměny a fondy s ISINem, tickerem, názvem, typem,
+měnou a burzou. Aktivum se identifikuje podle ISINu, ne podle
+tickeru - ticker se mezi brokery a burzami liší, ISIN je celosvětově
+jeden. Kryptoměny ISIN nemají, u nich slouží symbol a burza.
+
+Seznam aktiv je společný pro všechny uživatele - stejná akcie se
+neukládá pro každého zvlášť.
+
+Hotovo, když: stejná akcie držená u dvou brokerů (nebo dvěma
+uživateli) je v databázi jednou.
+
+
+4. TRANSAKCE                                               NUTNÉ
+
+Nákupy, prodeje, dividendy a poplatky. Každá transakce nese
+portfolio, aktivum, počet kusů, cenu, poplatek, měnu a datum.
+
+Kurz ČNB platný v den obchodu, bez kterého nelze zpětně spočítat
+zisk v korunách, se k transakci neukládá - dohledá se v uloženém
+kurzovním lístku podle měny a data obchodu. Historické kurzy ČNB
+se nemění, takže výsledek je vždy stejný. Uživatel kurz u transakce
+vidí, jen ho nezadává.
+
+Hotovo, když: transakci lze přidat, opravit i smazat a po každé
+změně se přepočítá vše ostatní.
+
+
+5. POZICE A VÝKONNOST                                      NUTNÉ
+
+U každé pozice i u portfolia jako celku: počet kusů, průměrná
+nákupní cena, aktuální hodnota a zisk v korunách i procentech.
+
+Držené množství ani průměrná cena se nikdy neukládají - vždy se
+dopočítají z transakcí.
+
+Hotovo, když: po nákupu se průměrná cena přepočítá váženým
+průměrem a po prodeji klesne počet kusů, ale průměrná cena
+zbytku se nezmění.
+
+
+6. CENY A OCEŇOVÁNÍ                                        NUTNÉ
+
+Ceny stahuje server z EODHD a ukládá je do společné mezipaměti,
+odkud je čtou všichni uživatelé; telefon si drží kopii cen svých
+aktiv. Pro ocenění všech aktiv slouží jeden jediný zdroj, bez
+ohledu na to, u kterého brokera co leží (viz kapitola Metodika).
+K ocenění se používá poslední známá denní cena, ceny v průběhu dne
+slouží jen ke grafu 1D.
+
+Hotovo, když: opakované otevření téže obrazovky nevyvolá další
+dotaz a historická cena stažená jednou se už nestahuje znovu, ani
+pro jiného uživatele.
+
+
+7. PŘEPOČET MĚN                                            NUTNÉ
+
+Aktiva v cizích měnách se přepočítávají kurzem ČNB k danému dni.
+Kurzy stahuje server jednou denně do společné mezipaměti.
+O víkendech a svátcích ČNB kurz nevyhlašuje, použije se proto
+poslední předchozí.
+
+Hotovo, když: hodnota portfolia v korunách odpovídá součinu ceny,
+počtu kusů a kurzu ČNB z téhož dne.
+
+
+8. GRAFY                                                   NUTNÉ
+
+Vývoj ceny aktiva a vývoj hodnoty portfolia v čase s přepínáním
+období (měsíc, půl roku, rok, vše). Koláčový graf složení
+portfolia.
+
+Grafy aktiva i portfolia mají navíc období 1D - průběh během dne
+v krocích po 15 minutách, se zpožděním asi 15 minut. U portfolia
+jde o součet hodnot pozic: pro každý okamžik se vezme poslední
+známá cena každého aktiva, protože burzy mají různou otevírací dobu
+a kryptoměny se obchodují nepřetržitě. Ceny v průběhu dne dodává
+tarif EODHD EOD + Intraday (viz Externí rozhraní) a stahují se až
+po přepnutí grafu na 1D.
+
+Hotovo, když: graf se vykreslí i při chybějících dnech - ty se
+přeskočí nebo dopočítají, graf se nerozsype. Graf 1D ukáže celý
+poslední obchodní den, ne jen dobu, kdy byla aplikace otevřená,
+a u portfolia jeho poslední bod odpovídá aktuální hodnotě portfolia.
+
+
+9. WATCHLISTY                                              NUTNÉ
+
+Seznamy sledovaných firem, které uživatel nevlastní. Jedna firma
+může být ve více seznamech.
+
+Hotovo, když: přidání do druhého seznamu nevytvoří duplicitní
+záznam aktiva.
+
+
+10. CENOVÁ UPOZORNĚNÍ                                      NUTNÉ
+
+Uživatel nastaví cílovou cenu a směr, aplikace pošle notifikaci.
+Upozornění lze vypnout i smazat. Upozornění jsou uložená v účtu,
+takže se po přihlášení na jiném zařízení neztratí. Vyhodnocují se
+v zařízení podle cen ze serveru.
+
+Hotovo, když: notifikace dorazí i při zavřené aplikaci
+a upozornění se označí za splněné, aby se neopakovalo.
+
+
+11. NOVINKY A JEJICH SHRNUTÍ                               NUTNÉ
+
+Aplikace stáhne zprávy k firmám z portfolia a watchlistu a nechá
+umělou inteligenci napsat z každé krátké shrnutí. U každé novinky
+je zdroj, datum a odkaz na původní článek. Shrnutí se ukládají
+a negenerují se znovu. Článek, který se týká více firem, se uloží
+jen jednou.
+
+Zprávy stahuje server jen k firmám, které někdo z uživatelů drží
+nebo sleduje, a každý článek shrne jen jednou pro všechny; telefon
+si drží kopii zpráv k aktivům uživatele. Když služba AI není
+dostupná, novinky se zobrazí bez shrnutí - jen titulek, zdroj
+a odkaz.
+
+Funkce nehodnotí, jestli je zpráva dobrá nebo špatná, a nevyvozuje
+z ní doporučení. Shrnuje, co se stalo.
+
+Hotovo, když: u firmy z portfolia se zobrazí novinky za poslední
+měsíc se shrnutím a odkazem, a druhé otevření obrazovky už AI
+nevolá.
+
+
+12. PODKLADY PRO DANĚ                                      DŮLEŽITÉ
+
+Co aplikace dělá:
+  - spočítá realizované zisky a ztráty za zvolený rok
+  - spáruje prodeje s nákupy metodou FIFO
+  - u každého prodeje ukáže datum nákupu, prodeje a dobu držení
+  - sečte dividendy a poplatky
+  - přepočítá vše kurzem ČNB k datům obchodů
+  - vyexportuje přehled do CSV
+
+Co aplikace nedělá:
+  - neříká, kolik má kdo zaplatit
+  - nevyplňuje daňové přiznání
+  - netvrdí, že je něco osvobozené nebo zdanitelné
+  - nenahrazuje daňového poradce
+
+Aplikace je kalkulačka a třídička dat. Závěr dělá uživatel. Proto
+je na obrazovce i v exportu trvale viditelné upozornění, že jde
+o pomocný přehled, ne o daňové poradenství.
+
+Hotovo, když: spárování podle FIFO sedí na ručně spočítanou
+kontrolu, export obsahuje všechny obchody roku a upozornění nelze
+přehlédnout.
+
+
+13. IMPORT VÝPISU OD BROKERA                               DŮLEŽITÉ
+
+Uživatel nahraje výpis transakcí v CSV. Protože každý broker
+exportuje jinak, zadá uživatel jednou formát souboru (oddělovač,
+kódování, formát data, desetinnou čárku nebo tečku), přiřazení
+sloupců a převod názvů operací na typy transakcí (např. "OPEN BUY"
+na nákup). Vše se uloží jako profil v účtu - příště už jen vybere
+soubor, a to i na jiném zařízení. Díky tomu aplikace zvládne
+libovolného brokera bez úpravy kódu.
+
+Před uložením se zobrazí náhled: kolik řádků je nových, kolik
+duplicitních a kolik nerozpoznaných.
+
+Hotovo, když: opakovaný import téhož souboru nevytvoří transakce
+dvakrát a nerozpoznané řádky se nezahodí, ale nabídnou k ručnímu
+doplnění.
+
+
+14. ZÁLOHA A OBNOVA                                    AŽ ZBUDE ČAS
+
+Export všech dat uživatele do souboru a jejich zpětné načtení.
+Data jsou uložená na serveru, takže výměna telefonu o ně
+nepřipraví. Záloha je vlastní archiv uživatele nezávislý na
+serveru - pro případ jeho výpadku nebo ukončení provozu a pro
+uchování dat i po smazání účtu.
+
+Hotovo, když: data vyexportovaná z jednoho účtu lze načíst do
+jiného a obsah portfolia odpovídá originálu.
+
+
+15. UKÁZKOVÝ REŽIM                                         DŮLEŽITÉ
+
+Demo portfolio s vloženými daty, které funguje i bez připojení
+k internetu. Nabízí se po registraci na obrazovce "Jak
+chcete začít?" a slouží k prvnímu seznámení s aplikací
+a k prezentaci. Ukázková data jsou součástí aplikace a do účtu se
+neukládají.
+
+Pro schvalování na App Store dostane recenzent testovací účet,
+protože bez přihlášení se do aplikace nedostane.
+
+Hotovo, když: nový uživatel si jedním klepnutím otevře funkční
+ukázkové portfolio a aplikace nezačíná prázdnou obrazovkou.
+
+
+16. NAPOJENÍ NA BROKERA                                AŽ ZBUDE ČAS
+
+Tam, kde broker nabízí veřejné rozhraní, si aplikace stáhne výpis
+sama. Používají se výhradně klíče s oprávněním ke čtení, uložené
+v systémovém trezoru. Klíč se zadává na každém zařízení zvlášť,
+v účtu je jen informace, že je portfolio propojené. Je to jediný
+klíč, který uživatel v aplikaci kdy zadává - patří k jeho
+vlastnímu účtu u brokera.
+
+Hotovo, když: po synchronizaci sedí pozice s údaji brokera
+a opakovaná synchronizace nic nezduplikuje.
+
+
+CO APLIKACE DĚLAT NEBUDE                                   NEBUDE
+
+  - obchodovat, zadávat pokyny
+  - číst data z PDF výpisů
+  - sdílet portfolio s jiným uživatelem
+  - vyplňovat daňové přiznání
+  - widget na plochu ani verzi pro hodinky
+
+
+NEFUNKČNÍ POŽADAVKY
+===================
+
+Platforma. iOS 17 a novější, Swift, SwiftUI, SwiftData. Ostrý
+server: Supabase (PostgreSQL, správa účtů, serverové funkce)
+provozovaná v Dockeru na virtuálním serveru (VPS) u českého
+poskytovatele, data tedy zůstávají v Česku. Dotazy na externí
+rozhraní obstarávají serverové funkce (Edge Functions). Vývoj
+probíhá v Xcode 15.2, proto aplikace používá knihovnu supabase-swift
+ve verzi 2.30.0 - poslední, kterou Xcode 15.2 přeloží. Finální build
+pro App Store sestavuje Xcode Cloud v Xcode 26, protože Apple od
+28. 4. 2026 přijímá jen aplikace sestavené v Xcode 26.
+
+Vývojové prostředí. Během vývoje běží server zdarma na hostované
+Supabase Free (region Frankfurt) a obsahuje jen testovací data.
+Každá změna databáze se dělá číslovaným SQL souborem (001_...,
+002_...) a serverové funkce jsou v Gitu spolu s aplikací. Před
+zveřejněním se na VPS spustí všechny SQL soubory popořadě, nahrají
+se funkce, nastaví se .env a v aplikaci se změní adresa serveru
+a veřejný klíč. Testovací data se nepřenášejí.
+Hotovo, když: databázi na VPS lze vytvořit jen spuštěním SQL souborů
+a aplikace po změně adresy funguje bez dalších úprav.
+
+Hospodaření s limity. Server stahuje každý údaj jednou pro všechny
+uživatele a drží ho ve společné mezipaměti: aktuální ceny dávkově
+nejvýše jednou za 15 minut, historii jednou, kurzy ČNB jednou
+denně. Ceny v průběhu dne se stahují až po přepnutí grafu na 1D.
+Každý uživatel má denní limit dotazů na server.
+Hotovo, když: zobrazení portfolia o dvaceti aktivech vyvolá
+nejvýše dva dotazy na server, dokud uživatel nepřepne graf na 1D,
+a server se na externí rozhraní obrátí, jen když v mezipaměti
+chybí čerstvá data.
+
+Bezpečnost. Klíče k datovým rozhraním jsou jen na serveru (tajné
+proměnné serverových funkcí), nikdy v aplikaci ani ve zdrojovém
+kódu. Server odpoví jen přihlášenému uživateli a hlídá denní
+limity, aby jeden účet nemohl vyčerpat kvótu ostatním. Klíč
+k brokerovi zadává uživatel, ukládá se do systémového trezoru
+(Keychain) a má výhradně oprávnění ke čtení. Hesla spravuje
+Supabase, aplikace je neukládá. Přístup k datům na serveru hlídají
+pravidla RLS, komunikace probíhá výhradně přes HTTPS s platným
+certifikátem. Výchozí hesla a klíče instalace Supabase se před
+spuštěním nahradí vlastními.
+
+Provoz serveru. Autor zajišťuje aktualizace systému a Supabase
+(zhruba jednou měsíčně), každodenní zálohu databáze mimo server,
+odesílání e-mailů (SMTP), doménu s certifikátem HTTPS a sledování
+dostupnosti serveru.
+
+Ochrana osobních údajů. Na server se ukládá jen e-mail, zobrazované
+jméno a údaje o investicích, žádná čísla bankovních ani
+brokerských účtů. Server běží v Česku. Aplikace má zásady ochrany
+osobních údajů, které App Store vyžaduje, a účet lze kdykoli smazat
+i se všemi daty.
+
+Rychlost. Přehled portfolia z uložených dat do jedné sekundy.
+Síťové operace běží na pozadí a neblokují rozhraní.
+
+Ošetření chyb. Nedostupné rozhraní, vyčerpaný limit ani poškozený
+soubor nesmí shodit aplikaci. Uživatel dostane srozumitelnou
+českou hlášku.
+
+Čeština a formáty. Rozhraní v češtině, čísla, měny a data podle
+nastavení telefonu.
+
+Tmavý režim. Aplikace funguje ve světlém i tmavém režimu, návrh
+obou je ve Figmě.
+
+
+METODIKA OCEŇOVÁNÍ
+==================
+
+Vysvětluje, proč se čísla nemusí přesně shodovat s brokerem.
+
+  1. Realizovaná cena pochází z transakce. Je to fakt, nemění se
+     a eviduje se zvlášť pro každý účet.
+  2. Oceňovací cena pochází z jednoho zvoleného zdroje pro všechna
+     aktiva, ne od brokera. Kdyby každé aktivum bylo oceněno
+     odjinud, graf vývoje portfolia by poskakoval bez důvodu.
+  3. Měny se přepočítávají kurzem ČNB k danému dni.
+  4. Hodnota hlášená brokerem se zobrazuje pouze informativně
+     a do výpočtů nevstupuje.
+  5. U každé ceny se eviduje zdroj a čas platnosti.
+
+Odchylka od údajů brokera bývá v desetinách procenta. Nejčastější
+příčinou je přepočet měny, ke kterému si broker přidává marži,
+dále jiný okamžik kotace nebo jiná strana spreadu. Odchylka nemá
+směr, a proto se na dlouhodobém grafu neprojeví.
+
+
+UŽIVATELSKÉ ÚČTY A UMÍSTĚNÍ DAT
+===============================
+
+Verze 2.0 počítala s aplikací bez účtů a s daty jen v telefonu.
+Nyní má aplikace účty a vlastní server, protože:
+
+  - data přežijí ztrátu nebo výměnu telefonu bez ruční zálohy,
+  - uživatel má stejná data na všech svých zařízeních,
+  - uživatel nemusí nic nastavovat ani zadávat klíče,
+  - Supabase poskytuje databázi, správu účtů i serverové funkce,
+    takže se nemusí programovat vlastní backend.
+
+Supabase je open source. Neběží u společnosti Supabase, ale na
+pronajatém virtuálním serveru (VPS) u českého poskytovatele, kde ji
+spravuje autor.
+
+Co je kde:
+
+  server (Supabase)  data uživatele: portfolia, transakce,
+                     watchlisty, upozornění a profily importu;
+                     společné seznamy aktiv a brokerů;
+                     společná mezipaměť tržních dat - ceny, kurzy,
+                     zprávy a jejich shrnutí; klíče k datovým
+                     rozhraním (jen v serverových funkcích)
+  telefon            kopie tržních dat k aktivům uživatele, aby
+                     aplikace fungovala rychle; ostatní data se
+                     načítají ze serveru
+  trezor (Keychain)  klíč k brokerovi (volitelné napojení)
+
+Cenou za účty je zpracování osobních údajů mimo zařízení. Proto se
+ukládá jen nezbytné minimum, server běží v Česku, přístup hlídají
+pravidla RLS a účet jde kdykoli smazat i se všemi daty.
+
+
+EXTERNÍ ROZHRANÍ
+================
+
+Podrobnosti jsou v samostatném dokumentu Externi_API.txt. Ve
+zkratce:
+
+  Supabase       účty, databáze a serverové funkce (na vlastním VPS)
+  EODHD          ceny akcií, ETF a kryptoměn z celého světa
+  ČNB            denní měnové kurzy
+  OpenFIGI       převod ISIN na burzovní symbol
+  Anthropic API  shrnutí novinek
+  Finnhub        zprávy z firem
+  Trading 212    volitelná synchronizace s brokerem
+
+Uživatel žádné klíče nezadává. Klíče autora jsou jen v serverových
+funkcích a provoz platí autor. Výjimkou je volitelné napojení na
+brokera, kde uživatel zadává klíč ke svému vlastnímu účtu. Veřejný
+klíč serveru je součástí aplikace; sám o sobě k datům nepustí,
+přístup hlídá přihlášení a pravidla RLS.
+
+
+RIZIKA
+======
+
+Pokrytí burz. Bezplatné tarify pokrývají především americké trhy.
+Pro evropská aktiva je nutný placený tarif, jinak se použije
+poslední známá cena.
+
+Licence dat. Data z datových rozhraní vidí všichni uživatelé
+aplikace, proto musí tarif nebo dohoda s poskytovatelem zobrazení
+dalším uživatelům dovolovat. Zdroj cen i zpráv je zapouzdřen,
+takže ho lze vyměnit.
+
+Vyčerpané limity. Řeší společná mezipaměť na serveru, dávkové
+stahování, omezená frekvence aktualizace a denní limity na
+uživatele.
+
+Náklady a zneužití. Provoz platí autor (přibližně 900 Kč měsíčně).
+Přihlášení, denní limity a limit útraty u AI brání tomu, aby jeden
+účet vyčerpal kvótu nebo kredit.
+
+Ukončení rozhraní poskytovatelem. Riziko se naplnilo u brokera XTB
+v březnu 2025. Zdroj cen je proto zapouzdřen a vyměnitelný a žádná
+povinná funkce nezávisí na rozhraní brokera.
+
+Provoz vlastního serveru. Server spravuje autor a podporu
+poskytuje jen komunita. Riziko snižují pravidelné aktualizace,
+sledování dostupnosti a každodenní zálohy mimo server, jejichž
+obnova se ověřuje. Supabase i databáze jsou standardní software,
+takže je lze přesunout k jinému poskytovateli nebo na hostovanou
+Supabase.
+
+Chyba v pravidlech přístupu. Pravidla RLS se před odevzdáním ověří
+se dvěma testovacími účty: žádný z nich nesmí vidět data druhého.
+
+Graf 1D. Závisí na tarifu EOD + Intraday. Kdyby předplatné
+vypršelo, volba 1D se skryje a ostatní grafy fungují dál.
+
+Změna formátu výpisu. Mapování sloupců zadává uživatel, takže se
+řeší v aplikaci, ne přepsáním kódu.
+
+CFD a pákové produkty. Jejich cenu určuje broker a z veřejných dat
+ji nelze dopočítat. Aplikace je nepodporuje.
+
+Chybné AI shrnutí. U každé novinky je odkaz na původní článek.
+U daňových podkladů se AI nepoužívá vůbec.
+
+Sestavení buildu. Vývojový počítač nepodporuje Xcode 26, který je
+pro odeslání do App Store povinný. Finální build proto sestavuje
+Xcode Cloud (součást Apple Developer Program, 25 hodin měsíčně),
+záložně jiný Mac s Xcode 26.
+
+Uspání vývojového serveru. Bezplatná Supabase se po týdnu bez
+aktivity uspí; probudí se jedním kliknutím v administraci. Ostrý
+provoz na VPS se neuspává.
+
+
+SLOVNÍČEK
+=========
+
+ISIN - dvanáctimístný kód, kterým se cenný papír jednoznačně pozná
+kdekoli na světě.
+
+Pozice - počet kusů konkrétního aktiva na konkrétním účtu.
+
+Realizovaný zisk - zisk z již prodaného aktiva. Jen ten se objevuje
+v daňovém přehledu.
+
+Nerealizovaný zisk - zisk "na papíře" u dosud držených aktiv.
+
+FIFO - "první dovnitř, první ven"; prodává se to, co bylo koupeno
+nejdříve.
+
+Spread - rozdíl mezi nákupní a prodejní cenou v daný okamžik.
+
+Mezipaměť - uložená kopie stažených dat. Společná mezipaměť je na
+serveru pro všechny uživatele, kopii pro aktiva uživatele má
+i telefon.
+
+Server (VPS) - pronajatý virtuální počítač u českého poskytovatele,
+na kterém běží Supabase s databází aplikace.
+
+Serverové funkce (Edge Functions) - malé programy běžící
+v Supabase na serveru, přes které se stahují tržní data. Drží
+klíče k rozhraním, aby nemusely být v aplikaci.
+
+RLS (Row Level Security) - pravidla v databázi, která každému
+uživateli vydají jen jeho vlastní řádky.
+
+Graf 1D - průběh ceny aktiva nebo hodnoty portfolia během jednoho
+obchodního dne.

@@ -1,0 +1,906 @@
+KOLBIN - STRUKTURA DATABÁZE
+iOS aplikace pro správu investic | maturitní práce
+verze 2.2 - normalizováno do 3. normální formy (3NF) | 13. 11. 2026
+
+================================================================================================
+VYSVĚTLIVKY
+================================================================================================
+
+Klíč:  PK = primární klíč, FK = cizí klíč, U = unikátní hodnota,
+       IX = index (zrychluje vyhledávání)
+       U1 = sloupce označené U1 jsou unikátní jen společně (složený
+            unikátní klíč), např. user_id + name
+       PK u více sloupců = složený primární klíč
+NULL:  ano = sloupec může zůstat prázdný, ne = musí být vyplněn
+
+Všechny tabulky jsou v databázi Supabase (PostgreSQL) na serveru
+aplikace. Podle toho, komu data patří, jsou označené takto:
+
+[uživatel]  data patří jednomu uživateli, synchronizují se mezi jeho
+            zařízeními a cizí řádky mu databáze nevydá (RLS)
+[číselník]  tabulka je společná pro všechny uživatele a nepatří nikomu
+            konkrétnímu
+[mezipaměť] společná mezipaměť tržních dat - plní ji jen server
+            (serverové funkce), přihlášení uživatelé ji smí jen číst
+
+Peněžní hodnoty jsou v typu NUMERIC s uvedenou přesností, nikoli
+v plovoucí řádové čárce, aby při sčítání nevznikaly odchylky.
+V aplikaci (SwiftData) odpovídá typu NUMERIC typ Decimal ve Swiftu.
+
+================================================================================================
+KDE JSOU DATA ULOŽENÁ
+================================================================================================
+
+Aplikace používá uživatelské účty a vlastní server - Supabase
+provozovanou na virtuálním serveru (VPS) u českého poskytovatele.
+Všechna data jsou proto v jeho databázi. Tvoří dvě skupiny:
+
+  1. Data uživatele - portfolia, transakce, watchlisty, upozornění,
+     nastavení importu a počítadlo dotazů na server.
+     Patří jednomu uživateli a chrání je pravidla přístupu k řádkům.
+
+  2. Společná data - číselníky aktiv a brokerů a mezipaměť tržních
+     dat (ceny, kurzy, zprávy a shrnutí). Plní je výhradně server,
+     uživatelé je jen čtou.
+
+Proč je mezipaměť tržních dat společná: cena Applu nebo kurz dolaru
+jsou pro všechny stejné. Server je stáhne jednou a čtou je všichni.
+Šetří se tím denní limit cenového rozhraní a AI neshrnuje tentýž
+článek pro každého uživatele zvlášť.
+
+V telefonu (SwiftData) je jen kopie tržních dat: tabulek
+price_history, price_intraday, exchange_rate, news_item,
+news_item_asset a ai_summary a k nim potřebných řádků z asset - vždy
+jen pro aktiva, která uživatel drží nebo sleduje. Aplikace díky tomu
+nemusí ceny a zprávy stahovat při každém otevření. Kopie má stejnou
+strukturu jako tabulky na serveru, proto se zde zvlášť nepopisuje.
+Ostatní data (portfolia, transakce, watchlisty…) jsou jen na
+serveru a aplikace je načítá po přihlášení. Při odhlášení se kopie
+z telefonu smaže.
+
+Přístupové klíče k datovým rozhraním nejsou v databázi ani
+v aplikaci - jsou jen v tajných proměnných serverových funkcí.
+Volitelný klíč k brokerovi zadává uživatel a je v systémovém
+trezoru zařízení (Keychain).
+
+Databázi vytvoří skript Struktura_databaze_supabase.sql: všech 19
+tabulek, výčtové typy, indexy, pravidla RLS, založení profilu po
+registraci a číselník brokerů. Skript je opakovatelný a je ověřený
+na PostgreSQL 18 včetně pravidel RLS a smazání účtu. 10. 11. 2026
+proběhl i na Supabase ve WSL a test RLS se dvěma účty prošel
+(druhý uživatel viděl jen svoje portfolio).
+
+Pravidlo pro změny: databáze se nikdy nemění jen klikáním
+v administraci. Každá změna struktury se zapíše do dalšího
+číslovaného SQL souboru (001 je výchozí skript, pak 002_..., 003_...)
+a soubory se spouští popořadě. Díky tomu lze stejnou databázi
+kdykoli vytvořit na jiném serveru - při vývoji běží na hostované
+Supabase Free, ostrý provoz na VPS. Testovací data se mezi servery
+nepřenášejí.
+
+================================================================================================
+PŘEHLED TABULEK
+================================================================================================
+
+  Data uživatelů a číselníky:
+
+   1. profile              profil uživatele navázaný na přihlášení
+   2. broker               číselník brokerů                          [nová]
+   3. asset                aktiva - akcie, ETF, kryptoměny, fondy
+   4. portfolio            účty u jednotlivých brokerů
+   5. transaction          nákupy, prodeje, dividendy a poplatky
+   6. watchlist            seznamy sledovaných aktiv
+   7. watchlist_item       vazební tabulka mezi watchlisty a aktivy
+   8. price_alert          cenová upozornění
+   9. import_profile       nastavení importu výpisu
+  10. import_column_map    mapování sloupců výpisu                   [nová]
+  11. import_type_map      převod názvů operací na typy transakcí    [nová]
+  12. broker_connection    propojení s rozhraním brokera
+  13. api_usage            počet dotazů uživatele na server za den   [nová]
+
+  Společná mezipaměť tržních dat:
+
+  14. price_history        denní ceny aktiv
+  15. price_intraday       ceny v průběhu dne pro graf 1D            [nová]
+  16. exchange_rate        měnové kurzy ČNB
+  17. news_item            zprávy k firmám
+  18. news_item_asset      vazební tabulka mezi zprávami a aktivy    [nová]
+  19. ai_summary           shrnutí vygenerovaná umělou inteligencí
+
+================================================================================================
+NORMALIZACE DO 3NF
+================================================================================================
+
+Tabulka je ve 3. normální formě, když splňuje všechny tři podmínky:
+
+  1NF  každá buňka obsahuje jedinou (atomickou) hodnotu a tabulka
+       nemá opakující se skupiny sloupců
+  2NF  každý neklíčový sloupec závisí na celém klíči, ne jen na jeho
+       části (týká se tabulek se složeným klíčem)
+  3NF  žádný neklíčový sloupec nezávisí na jiném neklíčovém sloupci,
+       tedy žádná tranzitivní závislost typu A -> B -> C
+
+Zkráceně: každý údaj je uložený jen na jednom místě a každý sloupec
+popisuje klíč, celý klíč a nic než klíč.
+
+ZMĚNY OPROTI VERZI 2.0
+----------------------
+
+ 1. import_profile - porušení 1NF
+    Sloupce column_mapping a type_mapping byly typu JSONB, jedna buňka
+    tedy obsahovala celý seznam hodnot. Mapování je nyní ve dvou
+    samostatných tabulkách import_column_map a import_type_map, kde
+    jeden řádek odpovídá jednomu přiřazení.
+
+ 2. transaction, broker_connection - porušení 3NF (user_id)
+    Platilo id_transaction -> id_portfolio -> user_id. Vlastník je
+    určen portfoliem, sloupec user_id byl tedy tranzitivně závislý.
+    Hrozila nekonzistence: transakce mohla mít jiný user_id než její
+    portfolio. Sloupec byl odstraněn a pravidla přístupu k řádkům
+    ověřují vlastníka přes portfolio (viz Zabezpečení přístupu).
+
+ 3. watchlist_item - porušení 2NF (user_id)
+    Přirozeným klíčem je dvojice id_watchlist + id_asset. Sloupec
+    user_id ale závisel jen na části klíče (na id_watchlist). Byl
+    odstraněn a tabulka má nyní složený primární klíč.
+
+ 4. transaction - porušení 3NF (fx_rate)
+    Kurz ČNB je jednoznačně určen dvojicí měna + den obchodu:
+    id_transaction -> (currency, trade_date) -> fx_rate. Jde o tentýž
+    údaj, který už je v tabulce exchange_rate. Sloupec byl odstraněn
+    a kurz se k transakci dohledává (viz Co se neukládá). Historické
+    kurzy ČNB se nikdy nemění, takže výsledek je vždy stejný.
+
+ 5. broker - nový číselník
+    Broker byl zapsán volným textem (import_profile.broker_name)
+    a jinde jako výčet (broker_connection.broker_type). Tentýž údaj
+    tak byl na více místech a mohl se lišit ("Trading 212" a
+    "Trading212"). Nová tabulka broker drží každého brokera jednou
+    a ostatní tabulky na něj odkazují. Portfolio nyní ví, u kterého
+    brokera je - aplikace u každého účtu zobrazuje jeho název a logo.
+    Sloupec broker_type v broker_connection byl odstraněn, protože
+    broker se zjistí přes portfolio (další tranzitivní závislost).
+
+ 6. news_item, ai_summary - duplicitní shrnutí
+    Shrnutí AI bylo uloženo dvakrát: ve sloupci news_item.summary
+    i v tabulce ai_summary. Nyní je jen v ai_summary, která na zprávu
+    odkazuje vazbou 1:1. Zároveň zmizela výlučná vazba (vyplněn buď
+    asset_isin, nebo portfolio_id), kterou nelze ohlídat cizím klíčem.
+
+ 7. news_item - jedna zpráva u více firem (vztah M:N)
+    Článek o Applu a NVIDII by se musel uložit dvakrát, ale sloupec
+    url_hash je unikátní, takže druhé uložení by selhalo. Vazba mezi
+    zprávou a firmou je proto ve vazební tabulce news_item_asset.
+
+ 8. price_history - měna a odkaz na aktivum
+    Měna ceny je měnou aktiva: price_history -> asset -> currency.
+    Sloupec currency byl odstraněn. Odkaz přes asset_isin nahradil
+    id_asset, protože kryptoměny ISIN nemají a jejich ceny by nešlo
+    uložit (sloupec byl povinný). Totéž platí pro zprávy.
+
+ 9. asset - oprava unikátních klíčů
+    Sloupce symbol a exchange byly označeny jako unikátní každý zvlášť.
+    To by znamenalo, že na burze XETRA smí být jen jedno aktivum.
+    Unikátní je správně dvojice symbol + exchange.
+
+10. price_history - odebrány nepotřebné sloupce
+    Sloupce open_price, high_price a low_price normalizaci neporušovaly,
+    ale aplikace je nikde nepoužívá. Ukládá se jen zavírací cena
+    (podrobnosti u tabulky price_history).
+
+11. price_intraday - nová tabulka pro graf průběhu dne
+    Graf aktiva i portfolia nabízí období 1D. Vnitrodenní ceny jsou
+    v samostatné tabulce s krátkou dobou uchování (podrobnosti
+    u tabulky price_intraday).
+
+ZMĚNY VE VERZI 2.2
+------------------
+
+Aplikace dostala vlastní server - Supabase na VPS u českého
+poskytovatele - aby uživatelé nemuseli zadávat žádné klíče. Sloupce
+tabulek se kvůli tomu téměř nezměnily, změnilo se hlavně umístění
+dat:
+
+ 1. Tržní data přešla z telefonu na server jako společná mezipaměť
+    (price_history, price_intraday, exchange_rate, news_item,
+    news_item_asset, ai_summary). Plní ji jen server, každý údaj
+    jednou pro všechny uživatele; telefon má jen jejich kopii pro
+    aktiva uživatele. Odkazy na aktivum jsou nyní běžné cizí klíče
+    a časové údaje mají typ TIMESTAMPTZ.
+
+ 2. price_history - bez ručních cen. Funkce Ruční cena z aplikace
+    vypadla, ceny dodává jen cenové rozhraní. Ze sloupce source
+    proto zmizela hodnota manual a unikátní je nově dvojice
+    id_asset + price_date.
+
+ 3. api_usage - nová tabulka s počtem dotazů uživatele na server za
+    den. Slouží k denním limitům, aby jeden účet nemohl vyčerpat
+    kvótu rozhraní nebo kredit AI ostatním.
+
+
+------------------------------------------------------------------------------------------------
+1. PROFILE   [uživatel]
+------------------------------------------------------------------------------------------------
+
+Profil uživatele. Vlastní přihlašovací údaje spravuje Supabase ve své
+tabulce auth.users - hesla ani tokeny tedy v aplikační databázi nejsou.
+Tato tabulka obsahuje pouze doplňující údaje a je s účtem propojena
+stejným identifikátorem.
+
+Sloupec               Datový typ     Klíč    NULL  Popis
+------------------------------------------------------------------------------------------------
+id                    UUID           PK FK   ne    shodné s auth.users.id
+display_name          VARCHAR(80)            ano   jméno zobrazené v aplikaci
+base_currency         CHAR(3)                ne    výchozí měna, standardně CZK
+created_at            TIMESTAMPTZ            ne    datum registrace
+updated_at            TIMESTAMPTZ            ne    poslední změna
+
+Přihlášení je možné přes Apple ID nebo e-mailem a heslem. Při skrytí
+e-mailu Apple dodá přeposílací adresu, se kterou aplikace pracuje
+stejně jako s běžnou. E-mail se neukládá sem, ale jen v auth.users -
+jinak by byl stejný údaj na dvou místech.
+
+Vazby: 1:1 na auth.users, 1:N na portfolio, watchlist, price_alert,
+import_profile a api_usage.
+
+------------------------------------------------------------------------------------------------
+2. BROKER   [číselník]
+------------------------------------------------------------------------------------------------
+
+Seznam brokerů, u kterých může mít uživatel účet. Každý broker je
+v databázi jednou a odkazují na něj portfolia i profily importu, takže
+se jeho název nepíše na více místech a nemůže se lišit.
+
+Sloupec               Datový typ     Klíč    NULL  Popis
+------------------------------------------------------------------------------------------------
+id_broker             SMALLINT       PK      ne    jednoznačný identifikátor
+name                  VARCHAR(60)    U       ne    název, např. XTB nebo Trading 212
+api_supported         BOOLEAN                ne    lze napojit přes rozhraní (jen čtení)
+
+Číselník plní autor aplikace, uživatel smí pouze číst. Brokera, který
+v seznamu není, lze používat i tak - portfolio a profil importu pak
+odkaz na brokera nemají (id_broker zůstane prázdné).
+
+Vazby: 1:N na portfolio a import_profile.
+
+------------------------------------------------------------------------------------------------
+3. ASSET   [číselník]
+------------------------------------------------------------------------------------------------
+
+Seznam aktiv. Aktivum je v databázi jednou a sdílejí ho všichni
+uživatelé. Tím se zabrání tomu, aby vznikaly stovky kopií téže akcie.
+Aktivum nepatří konkrétnímu uživateli, proto zde není sloupec user_id.
+
+Sloupec               Datový typ     Klíč    NULL  Popis
+------------------------------------------------------------------------------------------------
+id_asset              BIGINT         PK      ne    jednoznačný identifikátor
+isin                  CHAR(12)       U       ano   mezinárodní kód cenného papíru
+symbol                VARCHAR(20)    U1      ne    burzovní ticker, např. AAPL
+name                  VARCHAR(120)           ne    název, např. Apple Inc.
+asset_type            ENUM                   ne    stock / etf / crypto / fund
+currency              CHAR(3)                ne    měna, ve které se aktivum oceňuje
+exchange              VARCHAR(20)    U1      ano   burza, např. XETRA
+figi                  CHAR(12)       U       ano   identifikátor z OpenFIGI
+created_at            TIMESTAMPTZ            ne    datum přidání
+
+Hlavním identifikátorem je ISIN, protože ticker se mezi brokery liší.
+Kryptoměny ISIN nemají, u nich slouží dvojice symbol + exchange (U1).
+Sloupce symbol a exchange nejsou unikátní každý zvlášť - stejný ticker
+existuje na více burzách a na jedné burze je samozřejmě více aktiv.
+
+Kontrolní omezení: musí být vyplněn alespoň ISIN, nebo burza.
+Kryptoměny nemají ISIN, podílové fondy zase nemusí mít burzu.
+
+Sloupec currency je měna, ve které se aktivum oceňuje. Jsou v ní
+všechny ceny uložené v price_history i price_intraday.
+
+Přístup: přihlášený uživatel smí číst a přidávat nová aktiva, nesmí
+však měnit ani mazat existující záznamy.
+
+------------------------------------------------------------------------------------------------
+4. PORTFOLIO   [uživatel]
+------------------------------------------------------------------------------------------------
+
+Eviduje účty, na kterých uživatel drží investice. Jedno portfolio
+odpovídá jednomu účtu u brokera.
+
+Sloupec               Datový typ     Klíč    NULL  Popis
+------------------------------------------------------------------------------------------------
+id_portfolio          BIGINT         PK      ne    jednoznačný identifikátor
+user_id               UUID           FK U1   ne    komu portfolio patří (profile.id)
+id_broker             SMALLINT       FK      ano   u kterého brokera je účet
+name                  VARCHAR(80)    U1      ne    název zadaný uživatelem
+base_currency         CHAR(3)                ne    měna účtu
+sort_order            INT                    ne    pořadí v seznamu
+created_at            TIMESTAMPTZ            ne    datum založení
+note                  VARCHAR(255)           ano   volitelná poznámka
+
+Unikátní je dvojice user_id + name (U1). Název portfolia je tedy
+jedinečný v rámci jednoho uživatele, ne v celé databázi - jinak by si
+dva lidé nemohli pojmenovat portfolio stejně.
+
+Vazby: N:1 na profile a broker, 1:N na transaction, broker_connection.
+
+------------------------------------------------------------------------------------------------
+5. TRANSACTION   [uživatel]
+------------------------------------------------------------------------------------------------
+
+Nejdůležitější tabulka celé aplikace. Obsahuje všechny pohyby -
+nákupy, prodeje, dividendy a poplatky. Z těchto záznamů se dopočítává
+držené množství, průměrná nákupní cena, zisk i daňové podklady.
+
+Sloupec               Datový typ     Klíč    NULL  Popis
+------------------------------------------------------------------------------------------------
+id_transaction        BIGINT         PK      ne    jednoznačný identifikátor
+id_portfolio          BIGINT         FK U1   ne    ke kterému účtu patří
+id_asset              BIGINT         FK IX   ne    kterého aktiva se týká
+tx_type               ENUM                   ne    buy / sell / dividend / fee
+quantity              NUMERIC(24,8)          ne    počet kusů
+price_per_unit        NUMERIC(18,8)          ne    cena za kus
+fee                   NUMERIC(18,6)          ne    poplatek brokerovi
+currency              CHAR(3)                ne    měna obchodu
+trade_date            DATE           IX      ne    datum obchodu
+id_external           VARCHAR(64)    U1      ano   identifikátor z výpisu nebo API
+source                ENUM                   ne    manual / import / api
+imported_at           TIMESTAMPTZ            ano   kdy byl záznam naimportován
+note                  VARCHAR(255)           ano   volitelná poznámka
+created_at            TIMESTAMPTZ            ne    kdy záznam vznikl
+
+Oproti verzi 2.0 zde chybí dva sloupce:
+
+  user_id   vlastníka určuje portfolio (id_portfolio -> user_id),
+            uložení by bylo tranzitivní závislostí
+  fx_rate   kurz ČNB je určen měnou a dnem obchodu a je uložen
+            v tabulce exchange_rate
+
+Unikátní je dvojice id_portfolio + id_external (U1), díky čemuž
+opakovaný import téhož výpisu nevytvoří transakce dvakrát. Portfolio
+patří právě jednomu uživateli, takže user_id v omezení není potřeba.
+
+Sloupec currency je měna obchodu, nikoli měna aktiva - broker může
+například akcii obchodovanou v USD zaúčtovat v EUR. Jde tedy
+o samostatný údaj transakce, ne o kopii z tabulky asset.
+
+Vazby: N:1 na portfolio a asset.
+
+------------------------------------------------------------------------------------------------
+6. WATCHLIST   [uživatel]
+------------------------------------------------------------------------------------------------
+
+Seznamy aktiv, která uživatel sleduje, ale nevlastní.
+
+Sloupec               Datový typ     Klíč    NULL  Popis
+------------------------------------------------------------------------------------------------
+id_watchlist          BIGINT         PK      ne    jednoznačný identifikátor
+user_id               UUID           FK U1   ne    komu seznam patří (profile.id)
+name                  VARCHAR(80)    U1      ne    název seznamu
+sort_order            INT                    ne    pořadí v přehledu
+created_at            TIMESTAMPTZ            ne    datum vytvoření
+
+Unikátní je dvojice user_id + name (U1).
+
+Vazby: N:1 na profile, 1:N na watchlist_item.
+
+------------------------------------------------------------------------------------------------
+7. WATCHLIST_ITEM   [uživatel]
+------------------------------------------------------------------------------------------------
+
+Vazební tabulka, která realizuje vztah M:N mezi watchlisty a aktivy.
+Jedno aktivum může být v několika seznamech a jeden seznam obsahuje
+více aktiv - takový vztah nelze zapsat pouhým cizím klíčem.
+
+Sloupec               Datový typ     Klíč    NULL  Popis
+------------------------------------------------------------------------------------------------
+id_watchlist          BIGINT         PK FK   ne    do kterého seznamu patří
+id_asset              BIGINT         PK FK   ne    které aktivum obsahuje
+sort_order            INT                    ne    pořadí v seznamu
+added_at              TIMESTAMPTZ            ne    kdy bylo přidáno
+
+Primární klíč je složený z dvojice id_watchlist + id_asset, stejné
+aktivum tedy nelze do jednoho seznamu přidat dvakrát. Vlastníka určuje
+seznam, proto zde není user_id - závisel by jen na části klíče, což
+porušuje 2NF.
+
+Vazby: N:1 na watchlist a asset.
+
+------------------------------------------------------------------------------------------------
+8. PRICE_ALERT   [uživatel]
+------------------------------------------------------------------------------------------------
+
+Cenová upozornění. Uživatel zadá cílovou cenu a směr, a jakmile je
+podmínka splněna, aplikace pošle notifikaci.
+
+Sloupec               Datový typ     Klíč    NULL  Popis
+------------------------------------------------------------------------------------------------
+id_price_alert        BIGINT         PK      ne    jednoznačný identifikátor
+user_id               UUID           FK IX   ne    komu upozornění patří (profile.id)
+id_asset              BIGINT         FK      ne    kterého aktiva se týká
+target_price          NUMERIC(18,8)          ne    cílová cena
+currency              CHAR(3)                ne    měna cílové ceny
+direction             ENUM                   ne    above / below
+is_active             BOOLEAN        IX      ne    zda je upozornění zapnuté
+created_at            TIMESTAMPTZ            ne    datum vytvoření
+triggered_at          TIMESTAMPTZ            ano   kdy bylo splněno
+
+Měnu cílové ceny volí uživatel (např. cíl v Kč u akcie obchodované
+v USD), nejde tedy o kopii měny aktiva.
+
+Vyhodnocení probíhá v zařízení podle cen ze společné mezipaměti.
+Na serveru je upozornění proto, aby se po přihlášení na jiném zařízení
+neztratilo.
+
+Vazby: N:1 na profile a asset.
+
+------------------------------------------------------------------------------------------------
+9. IMPORT_PROFILE   [uživatel]
+------------------------------------------------------------------------------------------------
+
+Nastavení importu výpisu. Každý broker exportuje CSV jinak, proto si
+uživatel jednou určí formát souboru a příště už jen vybere soubor.
+Samotné mapování je v tabulkách import_column_map a import_type_map -
+v jedné buňce nesmí být seznam hodnot (1NF).
+
+Sloupec               Datový typ     Klíč    NULL  Popis
+------------------------------------------------------------------------------------------------
+id_import_profile     BIGINT         PK      ne    jednoznačný identifikátor
+user_id               UUID           FK U1   ne    komu profil patří (profile.id)
+name                  VARCHAR(80)    U1      ne    název profilu, např. XTB - výpis
+id_broker             SMALLINT       FK      ano   broker z číselníku, pokud v něm je
+delimiter_char        CHAR(1)                ne    oddělovač sloupců
+file_encoding         VARCHAR(20)            ne    kódování souboru
+date_format           VARCHAR(30)            ne    formát data ve výpisu
+decimal_separator     CHAR(1)                ne    desetinná čárka nebo tečka
+created_at            TIMESTAMPTZ            ne    datum vytvoření
+last_used_at          TIMESTAMPTZ            ano   poslední použití
+
+Unikátní je dvojice user_id + name (U1). Profil nemusí odkazovat na
+brokera z číselníku - díky tomu aplikace zvládne výpis libovolného
+brokera bez úpravy kódu.
+
+Díky tomu, že je profil na serveru, nemusí uživatel mapování
+nastavovat znovu na dalším zařízení.
+
+Vazby: N:1 na profile a broker, 1:N na import_column_map
+a import_type_map.
+
+------------------------------------------------------------------------------------------------
+10. IMPORT_COLUMN_MAP   [uživatel]
+------------------------------------------------------------------------------------------------
+
+Určuje, ve kterém sloupci výpisu je které pole transakce. Jeden řádek
+odpovídá jednomu přiřazení, např. trade_date <- "Open time".
+
+Sloupec               Datový typ     Klíč    NULL  Popis
+------------------------------------------------------------------------------------------------
+id_import_profile     BIGINT         PK FK   ne    ke kterému profilu patří
+target_field          ENUM           PK      ne    pole aplikace (viz níže)
+source_column         VARCHAR(80)            ne    název sloupce ve výpisu
+
+Hodnoty target_field: trade_date, isin, symbol, tx_type, quantity,
+price_per_unit, fee, currency, id_external, note.
+
+Primární klíč je dvojice id_import_profile + target_field - každé pole
+aplikace má v profilu nejvýše jeden zdrojový sloupec.
+
+Vazby: N:1 na import_profile.
+
+------------------------------------------------------------------------------------------------
+11. IMPORT_TYPE_MAP   [uživatel]
+------------------------------------------------------------------------------------------------
+
+Převádí názvy operací z výpisu na typy transakcí, např. "OPEN BUY"
+na buy nebo "Dividend" na dividend.
+
+Sloupec               Datový typ     Klíč    NULL  Popis
+------------------------------------------------------------------------------------------------
+id_import_profile     BIGINT         PK FK   ne    ke kterému profilu patří
+source_value          VARCHAR(80)    PK      ne    název operace ve výpisu
+tx_type               ENUM                   ne    buy / sell / dividend / fee
+
+Řádky výpisu, jejichž operace v tabulce není, aplikace označí jako
+nerozpoznané a nabídne je k ručnímu doplnění.
+
+Vazby: N:1 na import_profile.
+
+------------------------------------------------------------------------------------------------
+12. BROKER_CONNECTION   [uživatel]
+------------------------------------------------------------------------------------------------
+
+Záznam o tom, že je portfolio propojené s rozhraním brokera.
+Jde o doplňkovou funkci - žádná povinná část aplikace na ní nezávisí.
+
+Sloupec               Datový typ     Klíč    NULL  Popis
+------------------------------------------------------------------------------------------------
+id_broker_connection  BIGINT         PK      ne    jednoznačný identifikátor
+id_portfolio          BIGINT         FK U    ne    ke kterému účtu patří
+account_label         VARCHAR(80)            ne    označení účtu
+is_active             BOOLEAN                ne    zda je propojení aktivní
+last_sync_at          TIMESTAMPTZ            ano   poslední synchronizace
+reported_value        NUMERIC(18,2)          ano   hodnota hlášená brokerem
+reported_at           TIMESTAMPTZ            ano   kdy ji broker hlásil
+created_at            TIMESTAMPTZ            ne    datum vytvoření
+
+Broker se zjistí přes portfolio (portfolio -> broker), proto zde už
+není sloupec broker_type. Každé portfolio může mít nejvýše jedno
+propojení, sloupec id_portfolio je proto unikátní.
+
+Tabulka neobsahuje odkaz na klíč v trezoru. Keychain je vázaný na
+konkrétní zařízení, takže by takový odkaz na jiném telefonu nic
+neznamenal. Klíč proto uživatel zadává na každém zařízení zvlášť
+a na serveru je pouze informace, že propojení existuje.
+
+Vazby: 1:1 na portfolio.
+
+------------------------------------------------------------------------------------------------
+13. API_USAGE   [uživatel]
+------------------------------------------------------------------------------------------------
+
+Počet dotazů, které uživatel za den poslal serverovým funkcím. Slouží
+k denním limitům, aby jeden účet nemohl vyčerpat kvótu cenového
+rozhraní ani kredit AI ostatním uživatelům.
+
+Sloupec               Datový typ     Klíč    NULL  Popis
+------------------------------------------------------------------------------------------------
+user_id               UUID           PK FK   ne    kdo dotazy poslal (profile.id)
+usage_date            DATE           PK      ne    den
+service               ENUM           PK      ne    prices / intraday / news / ai / figi
+request_count         INT                    ne    počet dotazů za den
+
+Primární klíč je trojice user_id + usage_date + service.
+
+Zapisuje do ní jen server. Aplikace smí svoje řádky pouze číst -
+uživatel tak vidí, kolik mu dnes zbývá, ale počítadlo si nemůže
+vynulovat. Samotné limity (kolik dotazů denně) jsou nastavení
+serveru, ne data, proto v tabulce nejsou.
+
+Vazby: N:1 na profile.
+
+------------------------------------------------------------------------------------------------
+14. PRICE_HISTORY   [mezipaměť]
+------------------------------------------------------------------------------------------------
+
+Ceny aktiv v jednotlivých dnech. Slouží k ocenění portfolia a jako
+podklad pro grafy za měsíc, půl roku, rok a celé období (graf průběhu
+dne kreslí tabulka price_intraday). Jednou stažená historická cena se
+už nestahuje znovu, protože se nemění - a to ani pro jiného
+uživatele.
+
+Sloupec               Datový typ     Klíč    NULL  Popis
+------------------------------------------------------------------------------------------------
+id                    BIGINT         PK      ne    jednoznačný identifikátor
+id_asset              BIGINT         FK U1   ne    ke kterému aktivu cena patří
+price_date            DATE           U1      ne    den, ke kterému cena platí
+close_price           NUMERIC(18,8)          ne    zavírací cena - pro ocenění
+source                VARCHAR(20)            ne    rozhraní, ze kterého cena pochází
+fetched_at            TIMESTAMPTZ            ne    kdy byla cena stažena
+
+Unikátní je dvojice id_asset + price_date (U1). Dnešní řádek server
+během obchodního dne přepisuje poslední známou cenou.
+
+Ceny jsou vždy v měně aktiva (asset.currency). Uložit měnu i sem by
+znamenalo stejný údaj na dvou místech.
+
+Sloupec source (např. eodhd) eviduje, odkud cena skutečně pochází.
+Při změně poskytovatele tak zůstanou starší ceny označené původním
+zdrojem.
+
+Ukládá se jen zavírací cena. Otevírací, nejvyšší a nejnižší cena dne
+(open, high, low) z ní dopočítat nejde, ale aplikace je nepotřebuje:
+ocenění portfolia používá zavírací cenu a grafy jsou spojnicové, takže
+se kreslí také jen ze zavíracích cen. Maximum a minimum za zvolené
+období (měsíc, rok…) se dopočítá ze zavíracích cen. Kdyby aplikace
+později dostala svíčkový graf, sloupce se doplní.
+
+Řádků bude hodně - za každé aktivum jeden za každý obchodní den. To
+normalizaci neodporuje: každý řádek je jiný fakt (cena aktiva X v den
+Y) a údaje o aktivu (název, měna) v něm nejsou, je zde jen číslo
+id_asset. Normalizace hlídá, aby se stejný údaj neopakoval, ne počet
+řádků. Ukládají se jen aktiva, která někdo z uživatelů drží nebo
+sleduje, každé jen jednou bez ohledu na počet uživatelů. Pro 500
+různých aktiv a pět let historie jde zhruba o 625 000 řádků, řádově
+desítky megabajtů - na disku serveru (40 GB) zanedbatelné množství.
+
+------------------------------------------------------------------------------------------------
+15. PRICE_INTRADAY   [mezipaměť]
+------------------------------------------------------------------------------------------------
+
+Ceny aktiv v průběhu posledního obchodního dne. Slouží jen
+k vykreslení grafu 1D - v detailu aktiva a v grafu portfolia.
+K ocenění portfolia, výpočtu zisku ani daním se nepoužívají, na to
+slouží price_history.
+
+Sloupec               Datový typ     Klíč    NULL  Popis
+------------------------------------------------------------------------------------------------
+id_asset              BIGINT         PK FK   ne    ke kterému aktivu cena patří
+price_time            TIMESTAMPTZ    PK      ne    okamžik, ke kterému cena platí
+price                 NUMERIC(18,8)          ne    cena v daném okamžiku
+fetched_at            TIMESTAMPTZ            ne    kdy byla cena stažena
+
+Primární klíč je dvojice id_asset + price_time. Ceny jsou v měně
+aktiva (asset.currency), stejně jako v price_history.
+
+Jak tabulka funguje:
+
+  - Server data stáhne, až když si je některý uživatel vyžádá
+    přepnutím grafu na 1D, a pro dané aktivum nejvýše jednou za 15
+    minut. Další uživatelé dostanou uložená data.
+  - Ceny v průběhu dne dodává tarif EODHD EOD + Intraday (viz
+    dokument Externí rozhraní).
+  - Graf 1D portfolia se nikam neukládá. Pro každý okamžik se
+    spočítá z poslední známé ceny každého aktiva a z drženého
+    množství, stejně jako ostatní hodnoty portfolia.
+  - Uchovává se jen poslední obchodní den. Při stažení nového dne se
+    starší řádky daného aktiva smažou. Při kroku 15 minut jde o zhruba
+    26 řádků na akcii (burza je otevřená 6,5 hodiny) a 96 řádků na
+    kryptoměnu, která se obchoduje nepřetržitě. Pro 500 aktiv tak
+    tabulka nepřesáhne asi 50 000 řádků.
+  - Ceny jsou zpožděné přibližně o 15 minut, graf proto končí kousek
+    před aktuálním časem.
+
+Proč nejde o součást price_history: tabulky mají jiný účel, jinou
+podrobnost a jinou dobu uchování. Ve společné tabulce by přestalo
+platit, že dvojice aktivum + den určuje jednu cenu, a do ocenění by
+se mohly omylem dostat vnitrodenní hodnoty.
+
+Údaj o dnešní změně ("+2,4 % dnes") tuto tabulku nepotřebuje -
+spočítá se z rozdílu včerejší zavírací a dnešní poslední ceny
+v price_history.
+
+------------------------------------------------------------------------------------------------
+16. EXCHANGE_RATE   [mezipaměť]
+------------------------------------------------------------------------------------------------
+
+Kurzovní lístek České národní banky. Umožňuje přepočítat hodnotu
+zahraničních aktiv do korun, a to jak aktuálně, tak ke dni každého
+jednotlivého obchodu.
+
+Sloupec               Datový typ     Klíč    NULL  Popis
+------------------------------------------------------------------------------------------------
+id                    BIGINT         PK      ne    jednoznačný identifikátor
+currency_code         CHAR(3)        U1      ne    kód měny, např. USD
+rate_date             DATE           U1      ne    den platnosti kurzu
+rate                  NUMERIC(14,6)          ne    kurz k české koruně
+amount                SMALLINT               ne    za kolik jednotek kurz platí
+source                VARCHAR(20)            ne    zdroj dat, standardně CNB
+fetched_at            TIMESTAMPTZ            ne    kdy byl kurz stažen
+
+Unikátní je dvojice currency_code + rate_date (U1).
+
+Sloupec amount je zásadní: u některých měn se kurz vyhlašuje za 100
+nebo 1000 jednotek. Přepočet zní: CZK = částka * rate / amount.
+
+Z této tabulky se dohledává i kurz k transakcím: použije se poslední
+kurz dané měny s datem nejpozději v den obchodu, protože o víkendech
+a svátcích ČNB kurz nevyhlašuje.
+
+Kurzy stahuje server jednou denně po vyhlášení (kolem 14:30)
+a historii za celé roky při prvním naplnění databáze.
+
+------------------------------------------------------------------------------------------------
+17. NEWS_ITEM   [mezipaměť]
+------------------------------------------------------------------------------------------------
+
+Zprávy k firmám, které někdo z uživatelů vlastní nebo sleduje.
+Slouží jako vstup pro shrnutí od umělé inteligence a jako odkaz na
+původní článek, aby si uživatel mohl informaci ověřit.
+
+Sloupec               Datový typ     Klíč    NULL  Popis
+------------------------------------------------------------------------------------------------
+id                    BIGINT         PK      ne    jednoznačný identifikátor
+title                 VARCHAR(255)           ne    titulek
+source                VARCHAR(80)            ne    název zdroje
+url                   VARCHAR(500)           ne    odkaz na původní článek
+url_hash              CHAR(64)       U       ne    otisk adresy kvůli unikátnosti
+published_at          TIMESTAMPTZ    IX      ne    datum vydání
+fetched_at            TIMESTAMPTZ            ne    kdy byla zpráva stažena
+
+Ke kterým firmám se zpráva vztahuje, určuje vazební tabulka
+news_item_asset. Shrnutí AI je v tabulce ai_summary.
+
+Zprávu stáhne server jednou a čtou ji všichni uživatelé, kteří
+danou firmu drží nebo sledují.
+
+------------------------------------------------------------------------------------------------
+18. NEWS_ITEM_ASSET   [mezipaměť]
+------------------------------------------------------------------------------------------------
+
+Vazební tabulka, která realizuje vztah M:N mezi zprávami a aktivy.
+Jeden článek se často týká více firem a k jedné firmě vychází mnoho
+článků.
+
+Sloupec               Datový typ     Klíč    NULL  Popis
+------------------------------------------------------------------------------------------------
+id_news_item          BIGINT         PK FK   ne    které zprávy se vazba týká
+id_asset              BIGINT         PK FK   ne    které firmy se zpráva týká
+
+Primární klíč je dvojice id_news_item + id_asset. Index na id_asset
+zrychluje výpis novinek pro jednu firmu.
+
+------------------------------------------------------------------------------------------------
+19. AI_SUMMARY   [mezipaměť]
+------------------------------------------------------------------------------------------------
+
+Shrnutí vytvořená umělou inteligencí. Ukládají se proto, aby se
+negenerovala znovu při každém otevření obrazovky - bylo by to pomalé
+a zbytečně by to stálo peníze. Shrnutí jednoho článku je společné
+pro všechny uživatele, takže se za něj platí jen jednou.
+
+Sloupec               Datový typ     Klíč    NULL  Popis
+------------------------------------------------------------------------------------------------
+id                    BIGINT         PK      ne    jednoznačný identifikátor
+id_news_item          BIGINT         FK U    ne    ke které zprávě shrnutí patří
+summary_text          TEXT                   ne    vlastní text shrnutí
+model                 VARCHAR(60)            ne    použitý model
+input_tokens          INT                    ne    počet vstupních tokenů
+output_tokens         INT                    ne    počet výstupních tokenů
+generated_at          TIMESTAMPTZ            ne    kdy bylo vygenerováno
+
+Ke každé zprávě existuje nejvýše jedno shrnutí (vazba 1:1, sloupec
+id_news_item je unikátní).
+
+Počty tokenů slouží k vyčíslení skutečných nákladů do ekonomického
+hodnocení projektu.
+
+================================================================================================
+ZABEZPEČENÍ PŘÍSTUPU K ŘÁDKŮM
+================================================================================================
+
+Databáze na serveru je přístupná přímo z aplikace, proto nestačí
+spoléhat na to, že aplikace požádá jen o svoje data. Kdokoli by mohl
+poslat vlastní dotaz a změnit v něm číslo účtu.
+
+Řešením je zabezpečení na úrovni řádků (Row Level Security). Pravidla
+pro data uživatele jsou trojího druhu:
+
+  a) Tabulky se sloupcem user_id (profile, portfolio, watchlist,
+     price_alert, import_profile): řádek je povolen, pokud se user_id
+     shoduje s identifikátorem přihlášeného uživatele.
+
+  b) Podřízené tabulky bez user_id (transaction, broker_connection,
+     watchlist_item, import_column_map, import_type_map): vlastník se
+     ověří přes nadřazený záznam. Například pro transakce:
+
+       create policy vlastni_transakce on transaction
+         for all
+         using (exists (
+           select 1 from portfolio p
+           where p.id_portfolio = transaction.id_portfolio
+             and p.user_id = (select auth.uid())))
+         with check (exists (
+           select 1 from portfolio p
+           where p.id_portfolio = transaction.id_portfolio
+             and p.user_id = (select auth.uid())));
+
+     Část with check zároveň zabrání vložit transakci do cizího
+     portfolia. Aby bylo ověření rychlé, mají cizí klíče id_portfolio,
+     id_watchlist a id_import_profile index.
+
+  c) api_usage: uživatel smí svoje řádky jen číst. Zapisuje server.
+
+Pravidla platí pro čtení, vkládání, úpravu i mazání. Databáze tedy
+cizí řádky nevydá ani při ručně sestaveném dotazu.
+
+Splnění 3NF má zde svou cenu: ve verzi 2.0 stačilo porovnat jeden
+sloupec, nyní pravidlo spojuje dvě tabulky. Při desítkách až tisících
+řádků jednoho uživatele je rozdíl ve výkonu zanedbatelný.
+
+Společná data mají pravidla volnější:
+
+  asset       přihlášený uživatel smí číst a přidávat, nikoli měnit
+              ani mazat existující záznamy
+  broker      přihlášený uživatel smí pouze číst
+  mezipaměť   přihlášený uživatel smí pouze číst; zapisuje jen
+              server pod tajným servisním klíčem, na který se
+              pravidla RLS nevztahují (price_history, price_intraday,
+              exchange_rate, news_item, news_item_asset, ai_summary)
+
+================================================================================================
+UNIKÁTNOST V RÁMCI UŽIVATELE
+================================================================================================
+
+Omezení, která v jednouživatelské verzi platila pro celou tabulku,
+musí nyní platit jen pro jednoho uživatele:
+
+  portfolio        user_id + name
+  watchlist        user_id + name
+  import_profile   user_id + name
+  transaction      id_portfolio + id_external
+  watchlist_item   id_watchlist + id_asset (primární klíč)
+  api_usage        user_id + usage_date + service (primární klíč)
+
+U transakcí stačí portfolio - každé portfolio patří právě jednomu
+uživateli, takže unikátnost v rámci portfolia je zároveň unikátností
+v rámci uživatele.
+
+================================================================================================
+MAZÁNÍ ÚČTU
+================================================================================================
+
+Aplikace musí umožnit smazání účtu přímo v rozhraní - vyžaduje to
+podmínka App Store a zároveň to odpovídá právu na výmaz.
+
+Technicky se smaže záznam v auth.users a navázaná data zmizí
+kaskádovitě (ON DELETE CASCADE) po řetězci cizích klíčů:
+
+  auth.users -> profile -> portfolio -> transaction
+                                     -> broker_connection
+                        -> watchlist -> watchlist_item
+                        -> price_alert
+                        -> import_profile -> import_column_map
+                                          -> import_type_map
+                        -> api_usage
+
+Číselníky asset a broker a společná mezipaměť tržních dat zůstávají,
+protože nepatří žádnému uživateli. Kopie dat v zařízení se odstraní
+při odhlášení.
+
+================================================================================================
+CO SE NEUKLÁDÁ
+================================================================================================
+
+Následující hodnoty se vždy dopočítávají, protože uložená odvozená
+hodnota by se při každé opravě musela přepočítat a při chybě by
+zůstala nekonzistentní:
+
+  držené množství          součet nákupů minus součet prodejů
+  průměrná nákupní cena    vážený průměr nákupů dané pozice
+  aktuální hodnota         množství * poslední cena * kurz
+  nerealizovaný zisk       aktuální hodnota minus pořizovací cena
+  realizovaný zisk         párování prodejů s nákupy metodou FIFO
+  hodnota portfolia        součet hodnot jednotlivých pozic
+  hodnota portfolia v 1D   z cen v průběhu dne a drženého množství
+  daňový přehled           odvozen z transakcí a uložených kurzů
+  kurz ČNB k transakci     poslední kurz měny s datem nejpozději
+                           v den obchodu, u CZK je kurz 1
+  vlastník transakce,      zjistí se přes nadřazené portfolio,
+  propojení a položky      seznam nebo profil importu
+  broker propojení         zjistí se přes portfolio
+  měna uložené ceny        měna aktiva (asset.currency)
+
+V databázi dále nejsou uložena hesla ani přístupové klíče. Hesla
+spravuje Supabase ve vlastní tabulce auth.users, klíče k datovým
+rozhraním jsou v tajných proměnných serverových funkcí a volitelný
+klíč k brokerovi v systémovém trezoru zařízení.
+
+================================================================================================
+KONTROLA 3NF PO TABULKÁCH
+================================================================================================
+
+Kandidátní klíč je každý sloupec nebo skupina sloupců, která řádek
+jednoznačně určuje. 3NF požaduje, aby všechny ostatní sloupce závisely
+právě na nich.
+
+Tabulka             Kandidátní klíče                Proč je ve 3NF
+------------------------------------------------------------------------------------------------
+profile             id                              všechny sloupce popisují uživatele
+broker              id_broker; name                 všechny sloupce popisují brokera
+asset               id_asset; isin; figi;           název, typ i měna závisí jen
+                    symbol + exchange               na aktivu
+portfolio           id_portfolio; user_id + name    broker i měna jsou vlastnosti účtu
+transaction         id_transaction;                 vlastník i kurz se odvozují,
+                    id_portfolio + id_external      neukládají se
+watchlist           id_watchlist; user_id + name    všechny sloupce popisují seznam
+watchlist_item      id_watchlist + id_asset         bez user_id, nic nezávisí na části
+                                                    klíče
+price_alert         id_price_alert                  měna cíle je volba uživatele
+import_profile      id_import_profile;              mapování je ve vlastních
+                    user_id + name                  tabulkách (1NF)
+import_column_map   id_import_profile +             v buňce je jedna hodnota
+                    target_field
+import_type_map     id_import_profile +             v buňce je jedna hodnota
+                    source_value
+broker_connection   id_broker_connection;           broker se zjistí přes portfolio
+                    id_portfolio
+api_usage          user_id + usage_date +          počet dotazů závisí na celém
+                    service                         klíči
+price_history       id; id_asset + price_date       měna se zjistí přes aktivum
+price_intraday      id_asset + price_time           měna se zjistí přes aktivum
+exchange_rate       id; currency_code + rate_date   amount patří ke kurzu daného dne
+news_item           id; url_hash                    url_hash je otisk adresy (viz níže)
+news_item_asset     id_news_item + id_asset         čistě vazební tabulka
+ai_summary          id; id_news_item                shrnutí je jen na jednom místě
+
+Poznámka k news_item: url_hash se vypočítá z adresy url. Adresa je ale
+sama jednoznačná, takže jde o závislost na kandidátním klíči, kterou
+3NF povoluje - nejde o tranzitivní závislost. Otisk pevné délky se
+ukládá kvůli rychlé kontrole, zda už zpráva v databázi je.

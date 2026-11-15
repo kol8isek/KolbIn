@@ -1,0 +1,475 @@
+KOLBIN - EXTERNÍ ROZHRANÍ (API)
+iOS aplikace pro správu investic | maturitní práce
+verze 2.2 | 15. 11. 2026
+
+
+O ČEM TENTO DOKUMENT JE
+=======================
+
+Aplikace potřebuje data, která sama nemá - ceny aktiv, měnové
+kurzy a textová shrnutí - a místo, kam ukládá data uživatele.
+Tento dokument popisuje, odkud je bere, co stojí a jak s nimi
+pracuje.
+
+Aplikace bude publikována na App Store a mohou ji používat všichni
+bez jakéhokoli nastavování. Má vlastní server: Supabase
+provozovanou na virtuálním serveru (VPS) u českého poskytovatele.
+Server drží klíče autora, stahuje tržní data a ukládá je do
+společné mezipaměti pro všechny uživatele. Uživatel nezadává žádné
+klíče, provoz platí autor.
+
+Oproti verzi 2.0 přibyl vlastní server se Supabase (kapitola 8),
+graf 1D aktiva i portfolia a s ním dražší tarif EODHD (kapitola 1)
+a ze shrnutí AI vypadl souhrn vývoje portfolia - aplikace shrnuje
+jen novinky k firmám.
+
+
+PŘEHLED
+=======
+
+  Rozhraní       Poskytuje                      Cena
+  -------------------------------------------------------------
+  Supabase       účty, databáze a serverové     zdarma (open
+                 funkce, běží na vlastním VPS   source)
+  EODHD          ceny akcií, ETF a kryptoměn    29,99 USD/měs.
+                 z celého světa, historie
+                 i průběh dne
+  ČNB            denní měnové kurzy             zdarma
+  OpenFIGI       převod ISIN na symbol          zdarma
+  Anthropic API  shrnutí novinek                dle objemu textu
+  Finnhub        zprávy z firem                 zdarma (limit)
+  Trading 212    pozice a historie u brokera    zdarma, volitelné
+  CoinGecko      ceny kryptoměn                 zdarma, jen pokud
+                                                je EODHD nepokryje
+
+Bez prvních pěti aplikace nefunguje. Zbytek je doplňkový. Server,
+na kterém Supabase běží, je popsaný v kapitole 8.
+
+Rozhraní brokera XTB, se kterým se původně počítalo, bylo
+poskytovatelem ukončeno 14. 3. 2025. Data od tohoto brokera se
+proto získávají importem výpisu.
+
+Zvažován byl také poskytovatel Twelve Data; na bezplatném tarifu
+však pokrývá v podstatě jen americké trhy a evropská data nabízí
+až v tarifu za 229 USD měsíčně, proto nebyl zvolen.
+
+
+1. EODHD - ZDROJ CEN
+====================
+
+Hlavní datový zdroj celé aplikace. Aplikace počítá s tarifem
+EOD + Intraday za 29,99 USD měsíčně. Poskytuje koncové denní ceny
+akcií, ETF, kryptoměn a indexů z celého světa včetně evropských
+burz, historii přes 30 let, ceny v průběhu dne a 100 000 dotazů
+denně. Dotazy jsou váženy: koncová cena má váhu 1, intradenní data
+a zprávy 5, fundamenty 10. Levnější tarif Historian (19,99 USD)
+nabízí totéž kromě cen v průběhu dne.
+
+Koncové denní ceny jsou pro sledování dlouhodobého portfolia
+dostačující; data v reálném čase potřebuje jen krátkodobé
+obchodování.
+
+Výjimkou je graf 1D, který potřebuje ceny v průběhu dne - kvůli
+němu aplikace počítá s dražším tarifem. Rozhraní vrací vždy jeden
+titul v krocích 1 minuta, 5 minut nebo 1 hodina; server bere
+5minutové hodnoty a ukládá každou třetí. Stáhne je, až když si je
+některý uživatel vyžádá přepnutím grafu na 1D, a pro dané aktivum
+nejvýše jednou za 15 minut; další uživatelé dostanou uložená data.
+Dotaz má váhu 5, takže i stovky aktiv spotřebují jen zlomek
+z 100 000 denních dotazů.
+
+K dispozici je i bezplatný tarif Sandbox s 20 dotazy denně, určený
+k ověření formátu dat a pokrytí jednotlivých titulů. Pro vývoj lze
+použít také zkušební klíč demo, který u několika titulů (například
+AAPL.US nebo BTC-USD.CC) funguje bez omezení.
+
+Symboly mají tvar TICKER.BURZA (například AAPL.US nebo
+VWCE.XETRA), proto je potřeba převod z ISINu přes OpenFIGI.
+
+Využití v aplikaci (vždy přes server, nikdy přímo z telefonu):
+  - jedním dávkovým dotazem se obnoví aktuální ceny všech titulů,
+    které drží nebo sledují uživatelé
+  - historické ceny se pro každý titul stahují jednou a ukládají
+    do společné mezipaměti na serveru, kde slouží jako podklad
+    pro grafy
+  - ceny v průběhu dne pro graf 1D aktiva i portfolia
+  - vyhledávání nástrojů při přidávání aktiva
+  - denní změna ceny pro barevné odlišení v seznamech
+
+Zdroj cen je v aplikaci zapouzdřen do vlastního rozhraní, takže
+poskytovatele lze vyměnit beze změny zbytku aplikace.
+
+
+2. KURZOVNÍ LÍSTEK ČNB
+======================
+
+Česká národní banka vyhlašuje kurzy v pracovní dny kolem 14:30.
+Rozhraní je veřejné, bez registrace, klíče i limitů. Kromě JSON
+rozhraní nabízí textový formát, který umožňuje stáhnout kurzy za
+celý rok jediným dotazem - toho server využívá při prvním
+naplnění databáze.
+
+Využití v aplikaci:
+  - server stahuje kurzy jednou denně po vyhlášení do společné
+    mezipaměti
+  - přepočet hodnoty zahraničních aktiv do korun
+  - historické kurzy k datům obchodů, bez nichž nelze spočítat
+    zisk v korunách ani daňové podklady
+
+Technická specifika: kurzy některých měn jsou vyhlašovány za 100
+nebo 1000 jednotek, což výpočet zohledňuje. O víkendech a svátcích
+se kurz nevyhlašuje, aplikace proto použije kurz posledního
+předchozího pracovního dne.
+
+
+3. OPENFIGI
+===========
+
+Služba společnosti Bloomberg převádějící identifikátory cenných
+papírů - zejména ISIN na burzovní ticker a zpět.
+
+Řeší zásadní nesoulad: aplikace identifikuje aktiva podle ISINu,
+protože ten je celosvětově jednoznačný, zatímco cenová rozhraní
+a brokeři pracují s tickery, které se liší.
+
+Bezplatné. S registrovaným klíčem 25 dotazů za šest sekund a až
+100 položek v jednom dotazu, bez denních ani měsíčních limitů.
+
+Využití v aplikaci (přes server):
+  - při importu výpisu se z ISINu sestaví symbol pro dotaz na cenu
+  - při synchronizaci s brokerem se jeho označení převede na ISIN,
+    takže stejné aktivum u dvou brokerů tvoří jeden záznam
+  - při ručním zadání se z ISINu doplní název, ticker a burza
+
+
+4. ANTHROPIC API
+================
+
+Jazykový model, který ze zaslaného textu vytvoří shrnutí. Sám
+žádná data neposkytuje.
+
+Účtuje se podle objemu textu. Aplikace používá model Claude
+Haiku 5.5: 0,10 USD za milion vstupních a 0,50 USD za milion
+výstupních tokenů. Tato cena platí pro dotazy do 100 000 tokenů,
+do kterých se článek vejde s velkou rezervou. Model píše jen
+samotné shrnutí, rozšířené uvažování (thinking) má vypnuté.
+U článku o zhruba 1 500 tokenech a shrnutí o 400 tokenech vychází
+jedno shrnutí přibližně na 0,00035 USD, tedy necelý haléř, a tisíc
+shrnutí asi na 8 Kč. Starší verze Claude Haiku 4.5 by stála
+desetkrát víc (1 a 5 USD za milion tokenů).
+Protože se každý článek shrnuje jen jednou pro všechny uživatele,
+nerostou náklady s počtem uživatelů, ale s počtem sledovaných
+firem.
+
+Využití v aplikaci (přes server):
+  - shrnutí novinek u firem v detailu aktiva a na obrazovce Novinky
+  - shrnují se jen zprávy k firmám, které někdo z uživatelů drží
+    nebo sleduje
+  - shrnutí se ukládají do společné mezipaměti a negenerují se
+    znovu
+  - když služba není dostupná, novinky se zobrazí bez shrnutí
+
+Omezení daná návrhem: shrnutí popisuje, co se stalo, a nehodnotí
+ani nedoporučuje. Toto omezení je nastaveno v instrukci pro model.
+U daňových podkladů se AI nepoužívá vůbec - tam probíhá jen
+výpočet.
+
+V konzoli Anthropic je nastaven měsíční limit útraty, takže ani
+chyba v kódu nemůže způsobit neomezené náklady.
+
+
+5. FINNHUB - ZPRÁVY
+===================
+
+Bezplatný tarif umožňuje 60 dotazů za minutu a obsahuje firemní
+zprávy za rok zpět včetně průběžných aktualizací. Neobsahuje však
+historické svíčky ani data z mezinárodních burz - Deutsche Börse,
+LSE, Euronext a TSX jsou až v tarifu za 3 500 USD měsíčně.
+
+Slouží proto výhradně jako zdroj zpráv, nikoli cen. Pokud se
+ukáže, že zprávy z rozhraní EODHD jsou dostačující, lze Finnhub
+vynechat.
+
+
+6. TRADING 212 - VOLITELNÉ
+==========================
+
+Rozhraní brokera umožňuje načíst stav účtu, otevřené pozice,
+historii obchodů, dividendy a vygenerovat export transakcí v CSV.
+Tržní data neposkytuje. Přístup zajišťuje klíč s oprávněním pouze
+ke čtení, rozhraní je ve fázi beta.
+
+Je to jediné rozhraní, ke kterému zadává klíč uživatel - jde
+o přístup k jeho vlastnímu účtu u brokera, ne o klíč aplikace.
+
+Využití v aplikaci: první synchronizace probíhá přes vygenerovaný
+CSV export, který zpracuje stejný importní modul jako výpisy
+ostatních brokerů. Následné synchronizace načítají jen nové
+obchody. Pozice z rozhraní slouží ke kontrole, zda hodnoty
+dopočítané aplikací odpovídají údajům brokera.
+
+Protože jde o beta rozhraní jediného brokera, je funkce doplňková
+a žádná povinná funkce aplikace na ní nezávisí.
+
+
+7. COINGECKO - VOLITELNÉ
+========================
+
+Ceny a historie kryptoměn. Bezplatný tarif 10 000 volání měsíčně
+při 100 voláních za minutu, s povinným uvedením zdroje dat
+v aplikaci. Použije se jen tehdy, pokud EODHD nepokryje kryptoměny
+dostatečně.
+
+
+8. SUPABASE NA VLASTNÍM SERVERU
+===============================
+
+Supabase je open source software, který poskytuje databázi
+PostgreSQL, správu uživatelských účtů (registrace, ověření
+e-mailu, obnova hesla, přihlášení přes Apple), rozhraní pro
+přístup z aplikace, serverové funkce (Edge Functions) a webovou
+administraci. Nahrazuje vlastní backend: data uživatele čte
+aplikace přímo z databáze, oprávnění hlídají pravidla přístupu
+k řádkům (RLS) a dotazy na externí rozhraní obstarávají serverové
+funkce.
+
+Supabase neběží u společnosti Supabase, ale v Dockeru na
+pronajatém virtuálním serveru (VPS) u českého poskytovatele:
+
+  Hukot VPS-L04G   2 jádra, 4 GB RAM, 40 GB NVMe, IPv4 v ceně,
+                   169 Kč měsíčně s DPH
+  náhrada          Forpsi VPS Hosting 2-4 Linux - 2 vCPU, 4 GB RAM,
+                   40 GB, 163 Kč měsíčně s DPH
+
+Supabase pro provoz v Dockeru uvádí minimum 2 jádra, 4 GB RAM
+a 40 GB SSD, doporučeno 8 GB RAM. Části, které aplikace
+nepotřebuje (úložiště souborů, realtime, zpracování obrázků), jsou
+vypnuté, aby zbylo víc paměti. Při růstu lze přejít na větší
+tarif, například Hukot VPS-L08G se 4 jádry a 8 GB RAM za 302 Kč
+měsíčně s DPH.
+
+Serverové funkce:
+  - drží klíče autora jako tajné proměnné, do aplikace se nikdy
+    nedostanou,
+  - odpoví jen přihlášenému uživateli a hlídají jeho denní limit
+    dotazů (tabulka api_usage),
+  - stahují tržní data do společné mezipaměti v databázi - každý
+    údaj jednou pro všechny uživatele,
+  - pravidelné úlohy (aktuální ceny, kurzy ČNB) spouští plánovač
+    na serveru.
+
+Co zajišťuje autor (Supabase to při vlastním provozu přenáší na
+provozovatele):
+  - doménu a HTTPS s platným certifikátem přes reverzní proxy
+    (Caddy); bez HTTPS nefunguje přihlášení přes Apple,
+  - SMTP server pro e-maily s ověřovacím kódem a obnovou hesla,
+  - vlastní hesla a klíče místo výchozích hodnot instalace,
+  - aktualizace systému a Supabase (stabilní verze vychází zhruba
+    jednou měsíčně),
+  - zálohy: automatické nejsou, server každou noc uloží export
+    databáze mimo VPS,
+  - sledování dostupnosti serveru.
+
+Využití v aplikaci:
+  - registrace, přihlášení e-mailem nebo přes Apple ID, obnova
+    hesla a smazání účtu
+  - uložení portfolií, transakcí, watchlistů, upozornění
+    a profilů importu
+  - společné seznamy aktiv a brokerů
+  - společná mezipaměť cen, kurzů, zpráv a shrnutí
+  - serverové funkce pro všechna externí rozhraní kromě brokera
+
+Aplikace se k serveru připojuje oficiální knihovnou Supabase pro
+Swift ve verzi 2.30.0. Je to poslední verze, kterou lze přeložit
+v Xcode 15.2 (novější vyžadují Swift 5.10 a výš). Vlastní instalace
+používá stejné adresy rozhraní jako hostovaná služba. Kdyby provoz
+vlastního serveru přestal dávat smysl, lze databázi přesunout na
+hostovanou Supabase bez přepisování aplikace.
+
+Vývojový server:
+  Během vývoje běží stejná databáze na hostované Supabase Free
+  (zdarma, region Central EU - Frankfurt), takže nemusí běžet žádný
+  počítač doma. Tarif Free má databázi do 500 MB, 50 000 aktivních
+  uživatelů a 500 000 volání serverových funkcí měsíčně; po týdnu
+  bez aktivity se projekt uspí. Obsahuje jen testovací data.
+
+Přechod na ostrý server:
+  - struktura databáze vzniká jen z číslovaných SQL souborů
+    (001_..., 002_...), na VPS se spustí popořadě,
+  - serverové funkce jsou v Gitu a na VPS se nahrají do složky
+    funkcí, tajné klíče se nastaví znovu,
+  - nastavení přihlašování (e-maily, Apple, adresy) se na VPS
+    zadává v souboru .env,
+  - v aplikaci se změní adresa serveru a veřejný klíč,
+  - testovací data se nepřenášejí.
+
+
+TOK DAT
+=======
+
+   iOS aplikace
+       |
+       +-- SwiftData ......... kopie tržních dat k aktivům uživatele
+       +-- Keychain .......... klíč k brokerovi (volitelné)
+       |
+       +-- server (Supabase na VPS)
+       |     +-- databáze .... data uživatelů, číselníky,
+       |     |                 společná mezipaměť tržních dat
+       |     +-- serverové funkce (klíče autora)
+       |              |
+       |              v
+       |     EODHD, ČNB, OpenFIGI,
+       |     Anthropic, Finnhub
+       |
+       +-- BrokerConnector ... ruční zadání / import CSV /
+                               rozhraní brokera
+
+Při otevření aplikace: načtení portfolií a transakcí ze serveru
+a jeden dotaz pro aktuální ceny a kurz. Server odpoví
+z mezipaměti; na externí rozhraní se obrátí, jen když v ní chybí
+čerstvá data. Aktuální ceny obnovuje nejvýše jednou za 15 minut,
+a to dávkově pro všechny tituly všech uživatelů. AI se volá až
+při otevření novinek, a to jen u článků, které ještě nikdo
+neotevřel.
+
+
+DATOVÉ ZDROJE OBRAZOVEK
+=======================
+
+  Přihlášení        server
+  Přehled           server, ceny (i v průběhu dne), ČNB
+  Portfolio         server, ceny (i v průběhu dne), ČNB
+  Detail aktiva     ceny (i v průběhu dne), zprávy, AI, server,
+                    OpenFIGI
+  Transakce         pouze server
+  Import výpisu     soubor uživatele, OpenFIGI, kurzy ČNB, server
+  Sledované         server, ceny
+  Upozornění        server, ceny
+  Novinky           zprávy, AI
+  Daňové podklady   pouze server
+  Nastavení         účet, zdroje dat, Keychain (klíč brokera)
+
+Server znamená data uživatele v databázi. Ceny, kurzy, zprávy
+a shrnutí bere aplikace nejdřív z kopie v telefonu, potom ze
+společné mezipaměti na serveru.
+
+Součástí aplikace je ukázkový režim s vloženými daty, který
+funguje i bez připojení. Slouží k prvnímu seznámení
+a k prezentaci. Recenzent App Store dostane testovací účet.
+
+
+PŘÍSTUPOVÉ KLÍČE
+================
+
+Klíče k datovým rozhraním patří autorovi a jsou uložené výhradně
+jako tajné proměnné serverových funkcí na VPS. Nejsou součástí
+aplikace, zdrojového kódu v repozitáři ani instalačního balíčku,
+takže je z aplikace nikdo nezíská. Uživatel žádné klíče nezadává.
+
+Veřejný klíč serveru (anon, nově publishable key) je součástí
+aplikace. Je určený ke zveřejnění: sám k datům nepustí, každý
+dotaz musí projít přihlášením a pravidly RLS. Tajný servisní klíč
+je jen na serveru. Instalace Supabase obsahuje výchozí ukázková
+hesla a klíče; před spuštěním se všechny nahradí vlastními.
+
+U brokera se používá výhradně klíč s oprávněním ke čtení, který
+zadává uživatel a ukládá se do systémového trezoru Keychain.
+Takový klíč neumožňuje obchodovat ani nakládat s prostředky
+a uživatel jej může kdykoli zneplatnit na straně brokera.
+
+
+NÁKLADY
+=======
+
+Vývoj
+  Bezplatné tarify (Supabase Free, ČNB, OpenFIGI, Finnhub, EODHD
+  Sandbox a klíč demo) a uložené vzorky dat.
+  Zhruba 10 Kč za spotřebu Anthropic API.
+
+Provoz od zveřejnění, měsíčně
+  VPS Hukot VPS-L04G           169 Kč
+  EODHD EOD + Intraday         29,99 USD, asi 710 Kč
+  Anthropic API                jednotky Kč
+  e-maily (SMTP)               zanedbatelně
+  ------------------------------------------
+  celkem                       asi 900 Kč
+  K tomu doména, řádově stovky Kč ročně.
+
+Distribuce na App Store vyžaduje členství v Apple Developer
+Program (99 USD ročně). Akreditované vzdělávací instituce mohou
+požádat o prominutí poplatku pro distribuci bezplatných aplikací.
+Členství zahrnuje 25 hodin Xcode Cloud měsíčně - finální build
+v Xcode 26 tak nic dalšího nestojí.
+
+Náklady platí autor. Díky společné mezipaměti rostou s počtem
+různých sledovaných titulů, ne s počtem uživatelů.
+
+
+OMEZENÍ A RIZIKA
+================
+
+Pokrytí burz. Bezplatné tarify pokrývají především americké trhy.
+Pro evropská aktiva je nutný placený tarif, jinak se použije
+poslední známá cena.
+
+Limity dotazů. Server stahuje ceny dávkově jednou pro všechny
+uživatele, ukládá je do společné mezipaměti a aktualizuje nejvýše
+jednou za 15 minut. Každý uživatel má denní limit dotazů.
+
+Ukončení rozhraní poskytovatelem. Riziko se naplnilo u XTB
+v březnu 2025. Zdroj cen je proto vyměnitelný a žádná povinná
+funkce nezávisí na rozhraní brokera.
+
+Licenční podmínky. Data z datových rozhraní vidí všichni uživatelé
+aplikace, proto musí tarif nebo dohoda s poskytovatelem zobrazení
+dalším uživatelům dovolovat. CoinGecko, pokud by se použil, navíc
+vyžaduje uvedení zdroje dat v nastavení.
+
+Provoz vlastního serveru. Server spravuje autor a podporu
+poskytuje jen komunita. Riziko snižují pravidelné aktualizace,
+sledování dostupnosti a každodenní zálohy mimo VPS, jejichž obnova
+se ověřuje.
+
+Náklady a zneužití. Provoz platí autor. Přihlášení, denní limity
+na uživatele a limit útraty v konzoli Anthropic brání tomu, aby
+jeden účet vyčerpal kvótu nebo kredit.
+
+Dostupnost dat. Při nedostupnosti rozhraní aplikace zobrazí
+poslední známé ceny spolu s datem jejich platnosti.
+
+Čerstvost cen v průběhu dne. EODHD uvádí, že vnitrodenní data jsou
+definitivní 2-3 hodiny po zavření trhu. Zda jsou data aktuálního
+dne k dispozici už během obchodování, je potřeba ověřit zkušebním
+klíčem v pracovní den. Pokud ne, ukáže graf 1D přes den předchozí
+obchodní den doplněný o aktuální zpožděnou cenu.
+
+Schvalování na App Store. Aplikace vyžaduje přihlášení, recenzent
+proto dostane testovací účet.
+
+
+POUŽITÉ ZDROJE
+==============
+
+  Supabase       supabase.com/docs/guides/self-hosting,
+                 supabase.com/pricing
+  supabase-swift github.com/supabase/supabase-swift (v2.30.0)
+  Xcode Cloud    developer.apple.com/xcode-cloud
+  App Store      developer.apple.com/news/upcoming-requirements
+  Hukot          hukot.net/cs/linux-vps
+  Forpsi         forpsi.com/virtual
+  EODHD          eodhd.com/pricing, eodhd.com/financial-apis
+  ČNB            cnb.cz, api.cnb.cz
+  OpenFIGI       openfigi.com/api/documentation
+  Anthropic      platform.claude.com/docs,
+                 platform.claude.com/docs/en/about-claude/pricing
+  Finnhub        finnhub.io/pricing
+  Trading 212    docs.trading212.com/api
+  CoinGecko      coingecko.com/en/api/pricing
+  Twelve Data    twelvedata.com/pricing
+  XTB            xtb.com/help-center
+  Apple          developer.apple.com/programs
+
+Ceny a limity ověřeny k 18. 10. 2026 na stránkách poskytovatelů,
+tarify EODHD, nabídky VPS a podmínky provozu Supabase znovu
+k 8. 11. 2026, verze supabase-swift, Xcode Cloud a požadavky
+App Store k 11. 11. 2026.

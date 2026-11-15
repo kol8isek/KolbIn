@@ -1,0 +1,25 @@
+# Soubory, které do Gitu nepatří.
+# Pozor: Package.resolved se ignorovat NESMÍ – potřebuje ho Xcode Cloud,
+# aby stáhl přesně stejné verze knihoven (supabase-swift 2.30.0).
+
+# macOS
+.DS_Store
+
+# Xcode – osobní nastavení a výstupy překladu
+xcuserdata/
+DerivedData/
+build/
+*.xcuserstate
+
+# Swift Package Manager – stažené knihovny (stáhnou se znovu samy)
+.build/
+.swiftpm/
+
+# Hesla a tajné klíče – nikdy do repozitáře
+.env
+.env.*
+*secrets*
+
+# Supabase CLI – dočasné soubory
+supabase/.temp/
+supabase/.branches/
