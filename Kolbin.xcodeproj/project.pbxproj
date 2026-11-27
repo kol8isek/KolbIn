@@ -13,6 +13,21 @@
 		0A2000000000000000000013 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000013 /* Assets.xcassets */; };
 		0A2000000000000000000020 /* KolbinTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000020 /* KolbinTests.swift */; };
 		0A2000000000000000000030 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = 0A6000000000000000000003 /* Supabase */; };
+		0A2000000000000000000040 /* TextStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000040 /* TextStyle.swift */; };
+		0A2000000000000000000041 /* Spacing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000041 /* Spacing.swift */; };
+		0A2000000000000000000042 /* Shadows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000042 /* Shadows.swift */; };
+		0A2000000000000000000043 /* Card.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000043 /* Card.swift */; };
+		0A2000000000000000000044 /* AppButtonStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000044 /* AppButtonStyle.swift */; };
+		0A2000000000000000000045 /* Chip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000045 /* Chip.swift */; };
+		0A2000000000000000000046 /* PeriodPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000046 /* PeriodPicker.swift */; };
+		0A2000000000000000000047 /* AssetRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000047 /* AssetRow.swift */; };
+		0A2000000000000000000048 /* SectionHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000048 /* SectionHeader.swift */; };
+		0A2000000000000000000049 /* FormField.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000049 /* FormField.swift */; };
+		0A200000000000000000004A /* SwitchToggle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000004A /* SwitchToggle.swift */; };
+		0A200000000000000000004B /* SettingsRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000004B /* SettingsRow.swift */; };
+		0A200000000000000000004C /* Badge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000004C /* Badge.swift */; };
+		0A200000000000000000004D /* AppLogo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000004D /* AppLogo.swift */; };
+		0A200000000000000000004E /* ComponentCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000004E /* ComponentCatalog.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -33,6 +48,21 @@
 		0A1000000000000000000012 /* SupabaseKlient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseKlient.swift; sourceTree = "<group>"; };
 		0A1000000000000000000013 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		0A1000000000000000000020 /* KolbinTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KolbinTests.swift; sourceTree = "<group>"; };
+		0A1000000000000000000040 /* TextStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextStyle.swift; sourceTree = "<group>"; };
+		0A1000000000000000000041 /* Spacing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Spacing.swift; sourceTree = "<group>"; };
+		0A1000000000000000000042 /* Shadows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shadows.swift; sourceTree = "<group>"; };
+		0A1000000000000000000043 /* Card.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Card.swift; sourceTree = "<group>"; };
+		0A1000000000000000000044 /* AppButtonStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppButtonStyle.swift; sourceTree = "<group>"; };
+		0A1000000000000000000045 /* Chip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Chip.swift; sourceTree = "<group>"; };
+		0A1000000000000000000046 /* PeriodPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeriodPicker.swift; sourceTree = "<group>"; };
+		0A1000000000000000000047 /* AssetRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetRow.swift; sourceTree = "<group>"; };
+		0A1000000000000000000048 /* SectionHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SectionHeader.swift; sourceTree = "<group>"; };
+		0A1000000000000000000049 /* FormField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormField.swift; sourceTree = "<group>"; };
+		0A100000000000000000004A /* SwitchToggle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwitchToggle.swift; sourceTree = "<group>"; };
+		0A100000000000000000004B /* SettingsRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsRow.swift; sourceTree = "<group>"; };
+		0A100000000000000000004C /* Badge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Badge.swift; sourceTree = "<group>"; };
+		0A100000000000000000004D /* AppLogo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLogo.swift; sourceTree = "<group>"; };
+		0A100000000000000000004E /* ComponentCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComponentCatalog.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -114,6 +144,21 @@
 		0A3000000000000000000012 /* DesignSystem */ = {
 			isa = PBXGroup;
 			children = (
+				0A1000000000000000000040 /* TextStyle.swift */,
+				0A1000000000000000000041 /* Spacing.swift */,
+				0A1000000000000000000042 /* Shadows.swift */,
+				0A1000000000000000000043 /* Card.swift */,
+				0A1000000000000000000044 /* AppButtonStyle.swift */,
+				0A1000000000000000000045 /* Chip.swift */,
+				0A1000000000000000000046 /* PeriodPicker.swift */,
+				0A1000000000000000000047 /* AssetRow.swift */,
+				0A1000000000000000000048 /* SectionHeader.swift */,
+				0A1000000000000000000049 /* FormField.swift */,
+				0A100000000000000000004A /* SwitchToggle.swift */,
+				0A100000000000000000004B /* SettingsRow.swift */,
+				0A100000000000000000004C /* Badge.swift */,
+				0A100000000000000000004D /* AppLogo.swift */,
+				0A100000000000000000004E /* ComponentCatalog.swift */,
 			);
 			path = DesignSystem;
 			sourceTree = "<group>";
@@ -311,6 +356,21 @@
 				0A2000000000000000000010 /* MainApp.swift in Sources */,
 				0A2000000000000000000011 /* ContentView.swift in Sources */,
 				0A2000000000000000000012 /* SupabaseKlient.swift in Sources */,
+				0A2000000000000000000040 /* TextStyle.swift in Sources */,
+				0A2000000000000000000041 /* Spacing.swift in Sources */,
+				0A2000000000000000000042 /* Shadows.swift in Sources */,
+				0A2000000000000000000043 /* Card.swift in Sources */,
+				0A2000000000000000000044 /* AppButtonStyle.swift in Sources */,
+				0A2000000000000000000045 /* Chip.swift in Sources */,
+				0A2000000000000000000046 /* PeriodPicker.swift in Sources */,
+				0A2000000000000000000047 /* AssetRow.swift in Sources */,
+				0A2000000000000000000048 /* SectionHeader.swift in Sources */,
+				0A2000000000000000000049 /* FormField.swift in Sources */,
+				0A200000000000000000004A /* SwitchToggle.swift in Sources */,
+				0A200000000000000000004B /* SettingsRow.swift in Sources */,
+				0A200000000000000000004C /* Badge.swift in Sources */,
+				0A200000000000000000004D /* AppLogo.swift in Sources */,
+				0A200000000000000000004E /* ComponentCatalog.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
