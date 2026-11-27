@@ -177,7 +177,7 @@ Každý krok končí aplikací, která jde spustit.
 
 - [x] 0.1 (15. 11. 2026) Git a `.gitignore` (DerivedData, xcuserdata, .DS_Store, build/, .env, *secrets*; `Package.resolved` se ignorovat nesmí). Složky podle struktury projektu. Deployment target 17.0, jen iPhone na výšku, vývojový jazyk čeština (`CFBundleDevelopmentRegion` = cs), aby i systémové prvky jako „Zrušit“ byly česky.
 - [x] 0.2 (27. 11. 2026) Design systém: barvy v Assets.xcassets, písmo, komponenty a jeden `#Preview` se všemi komponentami ve světlé i tmavé verzi.
-- [ ] 0.3 Napojení: adresu a klíč přesuň ze `SupabaseKlient.swift` do `Config/SupabaseConfig.swift`, služba pro účet (`@Observable`) se stavem přihlášení, kořenové view (nepřihlášen → Úvod, přihlášen → TabView s pěti zatím prázdnými záložkami).
+- [x] 0.3 (27. 11. 2026) Napojení: adresu a klíč přesuň ze `SupabaseKlient.swift` do `Config/SupabaseConfig.swift`, služba pro účet (`@Observable`) se stavem přihlášení, kořenové view (nepřihlášen → Úvod, přihlášen → TabView s pěti zatím prázdnými záložkami).
 
 **1. Účet (funkce 1)**
 
