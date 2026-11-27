@@ -1,6 +1,6 @@
 # Soubory, které do Gitu nepatří.
-# Pozor: Package.resolved se ignorovat NESMÍ – potřebuje ho Xcode Cloud,
-# aby stáhl přesně stejné verze knihoven (supabase-swift 2.30.0).
+# Pozor: Package.resolved se ignorovat NESMÍ – zajišťuje, že se při každém
+# stažení projektu použijí přesně stejné verze knihoven.
 
 # macOS
 .DS_Store

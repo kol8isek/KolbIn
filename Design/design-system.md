@@ -4,7 +4,7 @@ Vytaženo z Figmy (stránka „KolbIn · GUI“): kolekce barev „KolbIn · Bar
 
 ## Barvy
 
-Každý token založ v `Assets.xcassets` jako Color Set s variantou Any (světlá) a Dark (tmavá). Název Color Setu je token v PascalCase: `bg/surface-2` → `BgSurface2`. Xcode 15 k nim vygeneruje symboly, takže v kódu stačí `Color(.bgSurface2)`. Jiné barvy v kódu nepoužívej, kromě systémových jako `.clear`.
+Každý token založ v `Assets.xcassets` jako Color Set s variantou Any (světlá) a Dark (tmavá). Název Color Setu je token v PascalCase: `bg/surface-2` → `BgSurface2`. Xcode k nim vygeneruje symboly, takže v kódu stačí `Color(.bgSurface2)`. Jiné barvy v kódu nepoužívej, kromě systémových jako `.clear`.
 
 | Token | Světlá | Tmavá | Použití |
 |---|---|---|---|

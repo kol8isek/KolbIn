@@ -7,8 +7,8 @@ Zadání a pravidla pro vývoj iOS aplikace Kolbin, mé maturitní práce. Piš 
 - Jsem student a aplikaci budu obhajovat u maturity. Swift a SwiftUI se teprve učím (dosud jsem dělal hlavně SQL). Kód proto musím umět vysvětlit: piš ho jednoduše a čitelně, bez abstrakcí do zásoby, a u netriviálních míst přidej krátký český komentář.
 - Kód patří mně. V části, na které právě pracuješ, ho drž v pořádku – opakující se kód, který sám píšeš, klidně sluč. Chování hotových částí mimo aktuální krok bez dotazu neměň; když tam najdeš chybu, napiš mi ji.
 - Pracujeme po krocích z kapitoly **Plán**. Krok dokonči celý a běžné překážky (chyba při buildu, chybějící složka, překlep) vyřeš sám. Zastav se jen tehdy, když potřebuješ moje rozhodnutí nebo něco, co musím udělat já (spustit SQL, nastavit něco v administraci Supabase, přidat soubor v Xcode). Po dokončení kroku napiš shrnutí a na další krok sám nepokračuj – každý krok si chci vyzkoušet v simulátoru a zapsat do časového plánu práce.
-- Bez ptaní smíš: číst soubory projektu, vytvářet a upravovat soubory aplikace, zapisovat je do `project.pbxproj`, spouštět build a testy, `git status`, `git diff` a screenshot simulátoru.
-- Zeptej se předem, než přidáš balíček, změníš nastavení projektu nad rámec kroku (bundle id, podepisování, capabilities), smažeš soubor, který krok výslovně neuvádí, nebo navrhneš změnu databáze. Commit udělej, až ti po vyzkoušení napíšu, že krok funguje. Push jen na můj pokyn.
+- Bez ptaní smíš: číst soubory projektu, vytvářet a upravovat soubory aplikace, zapisovat je do `project.pbxproj`, spouštět build, testy a aplikaci v simulátoru, `git status`, `git diff` a screenshot simulátoru.
+- Zeptej se předem, než přidáš nebo aktualizuješ balíček, změníš nastavení projektu nad rámec kroku (bundle ID, podepisování, capabilities, verze Swiftu), smažeš soubor, který krok výslovně neuvádí, nebo navrhneš změnu databáze. Commit udělej, až ti po vyzkoušení napíšu, že krok funguje. Push jen na můj pokyn.
 - Když si dokumentace a Figma odporují nebo nějaký údaj chybí, zeptej se. Funkce, které nejsou v `Docs/Pozadavky_na_system.txt`, nepřidávej.
 - Po dokončení kroku ho v Plánu zaškrtni a doplň datum. Ostatní části tohoto souboru měň jen po dohodě se mnou.
 
@@ -36,35 +36,43 @@ Podrobnosti:
 - `supabase/sql/001_vychozi_struktura.sql` – skutečná struktura databáze včetně výčtů a pravidel RLS. Modely v aplikaci piš podle něj.
 - `Design/` – obrazovky z Figmy a `Design/design-system.md` (barvy, písmo, rozměry, komponenty).
 
-`Docs/` je kopie dokumentace k maturitě (verze 2.2, stav k 15. 11. 2026), originál vedu jinde. Neupravuj ji; když najdeš rozpor s kódem, napiš mi ho.
+`Docs/` je kopie dokumentace k maturitě (verze 2.2, stav k 15. 11. 2026), originál vedu jinde. Neupravuj ji; když najdeš rozpor s kódem, napiš mi ho. Kde se dokumentace liší od tohoto souboru (vývojové prostředí, verze knihoven, sestavení pro App Store, kdo vkládá aktiva), platí tento soubor.
 
 ## Technická omezení
 
-Vyvíjím na starším Macu v **Xcode 15.2** (Swift 5.9, SDK iOS 17.2). Z toho plyne:
+Vyvíjím na Macu s **Xcode 27.2** (macOS 26). Platí tohle:
 
 - Deployment target je iOS 17.0. Aplikace je jen pro iPhone a jen na výšku, stejně jako návrh ve Figmě.
-- Nepoužívej nic z Xcode 16, iOS 18 ani Swift 6, jinak se projekt nepřeloží. Typicky: `Tab(...)` v TabView (použij `.tabItem`), `@Entry`, `@Previewable`, `#Unique`, `#Index`, `MeshGradient`, `ScrollPosition`, `onScrollGeometryChange`, Swift Testing (`import Testing`) a typed throws. Když si nejsi jistý, odkdy nějaké API existuje, vyber starší řešení.
-- Použít můžeš SwiftUI pro iOS 17 (`@Observable`, `@Bindable`, `NavigationStack`, `ContentUnavailableView`), SwiftData, Swift Charts (i `SectorMark` a `chartXSelection`), `#Preview` a XCTest.
-- Knihovna **supabase-swift je zamčená na přesně 2.30.0** – poslední verzi, kterou Xcode 15.2 přeloží (novější chtějí Swift 5.10+). Neaktualizuj ji. `Package.resolved` patří do Gitu, potřebuje ho Xcode Cloud.
-- Xcode 15.2 nepřidává nové soubory do projektu sám. Nový `.swift` soubor proto zapiš do `project.pbxproj` (PBXFileReference, PBXBuildFile, skupina a fáze Sources) a ověř to `plutil -lint` a buildem. Když se to dvakrát nepovede, napiš mi a soubor přidám v Xcode ručně. Barvy a obrázky uvnitř `Assets.xcassets` se do projektu dostanou samy.
+- Kód musí běžet na iOS 17. Xcode 27 nabízí i API z iOS 18 a novějších – ta nepoužívej, ani přes `if #available`. Typicky: `Tab(...)` v TabView (použij `.tabItem`), `MeshGradient`, `ScrollPosition`, `onScrollGeometryChange`, `#Unique` a `#Index` v SwiftData. Když si nejsi jistý, od které verze iOS nějaké API existuje, vyber starší řešení.
+- Použít můžeš SwiftUI pro iOS 17 (`@Observable`, `@Bindable`, `NavigationStack`, `ContentUnavailableView`), SwiftData, Swift Charts (i `SectorMark` a `chartXSelection`) a `#Preview`.
+- Projekt je v jazykovém režimu Swift 5. Nepřepínej ho na Swift 6 – jeho přísné kontroly souběžnosti by kód zbytečně zkomplikovaly.
+- Testy piš v XCTest (tak to stojí v dokumentaci), ne ve Swift Testing.
+- Knihovna **supabase-swift je zamčená na přesně 2.55.8** (nejnovější verze 2.x k 27. 11. 2026). Jinou verzi, ani verzi 3, bez dohody nenasazuj. Verze knihoven, které supabase-swift používá, drží `Package.resolved`; ten patří do Gitu.
+- Projekt používá klasické skupiny, takže soubor, který vytvoříš mimo Xcode, se do projektu sám nepřidá. Nový `.swift` soubor proto zapiš do `project.pbxproj` (PBXFileReference, PBXBuildFile, skupina a fáze Sources) a ověř to `plutil -lint` a buildem. Když se to dvakrát nepovede, napiš mi a soubor přidám v Xcode ručně. Barvy a obrázky uvnitř `Assets.xcassets` se do projektu dostanou samy.
 - Když po úpravě `project.pbxproj` Xcode ohlásí, že se projekt změnil na disku, mám zvolit „Revert“ (načíst verzi z disku). Připomeň mi to ve shrnutí.
-- Finální build pro App Store sestaví Xcode Cloud v Xcode 26. Projekt proto nesmí záviset na mém Macu: žádné absolutní cesty ani vlastní skripty ve fázích buildu.
+- Build pro App Store sestavím v Xcode 27 na tomhle Macu. Projekt přesto nesmí záviset na konkrétním počítači: žádné absolutní cesty ani vlastní skripty ve fázích buildu.
 
-Build – název projektu a schématu ověř přes `xcodebuild -list` a oprav ho tady:
+Build (ověřeno 27. 11. 2026):
 
 ```bash
 xcodebuild -project Kolbin.xcodeproj -scheme Kolbin -destination 'generic/platform=iOS Simulator' -quiet build
 ```
 
-Testy pouštěj na simulátoru, který najdeš přes `xcrun simctl list devices available` (např. `-destination 'platform=iOS Simulator,name=iPhone 15'` a místo `build` napiš `test`). Když projekt nemá testovací target, řekni mi a přidám ho v Xcode.
+Testy:
 
-Kontrola vzhledu: když mám obrazovku otevřenou v simulátoru, udělej `xcrun simctl io booted screenshot /tmp/kolbin.png`, prohlédni si ho a porovnej s PNG v `Design/`.
+```bash
+xcodebuild -project Kolbin.xcodeproj -scheme Kolbin -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -quiet test
+```
+
+Kdyby simulátor iPhone 18 Pro chyběl, najdi jiný přes `xcrun simctl list devices available`.
+
+Kontrola vzhledu: když mám obrazovku otevřenou v simulátoru, udělej `xcrun simctl io booted screenshot /tmp/kolbin.png`, prohlédni si ho a porovnej s PNG v `Design/`. Simulátory tu mají jiný rozměr než návrh (iPhone 18 Pro 402 × 874 bodů proti 393 × 852), proto porovnávej rozložení a vzhled, ne pixely.
 
 ## Architektura
 
 - **Server** je Supabase. Během vývoje běží hostovaná Supabase Free (Frankfurt, jen testovací data), ostrý provoz poběží na mém VPS. Adresa serveru a veřejný klíč jsou v aplikaci na jediném místě (`Config/SupabaseConfig.swift`), protože při přechodu na VPS se mění jen tyhle dvě hodnoty. Když server neodpovídá, může být vývojový projekt uspaný (Free se po týdnu bez aktivity uspí) – řekni mi a probudím ho.
 - **Data uživatele** – tabulky profile, portfolio, transaction, watchlist, watchlist_item, price_alert, import_profile, import_column_map, import_type_map a broker_connection – jsou jen na serveru. Aplikace je čte a zapisuje přímo přes supabase-swift a to, kdo vidí který řádek, hlídají pravidla RLS v databázi. Při vkládání neposílej `user_id`, doplní ho databáze (`default auth.uid()`).
-- **Číselníky** broker a asset jsou společné pro všechny. Aktivum se pozná podle ISINu, kryptoměna podle symbolu a burzy. Uživatelé aktiva čtou a smí přidávat nová.
+- **Číselníky** broker a asset jsou společné pro všechny a uživatelé je jen čtou. Aktivum se pozná podle ISINu, kryptoměna podle symbolu a burzy. Nová aktiva vkládá jen serverová funkce `asset-search`, aby do společného seznamu nikdo nevložil chybný řádek, který by pak nešel opravit. Databáze to do kroku 3.2 ještě uživatelům dovoluje (pravidlo `aktiva_pridani`); aplikace aktiva sama nevkládá.
 - **Tržní data** – price_history, price_intraday, exchange_rate, news_item, news_item_asset a ai_summary – jsou společná mezipaměť na serveru. Plní je jen serverové funkce, aplikace je jen čte. Telefon má jejich kopii v SwiftData, a to jen pro aktiva, která uživatel drží nebo sleduje; při odhlášení se kopie smaže. Data hledej nejdřív v telefonu, pak v tabulce na serveru; serverovou funkci volej, jen když čerstvá data chybí.
 - **Externí rozhraní** (EODHD, ČNB, OpenFIGI, Anthropic, Finnhub) volají jen serverové funkce s mými klíči, aplikace nikdy přímo. Zdroj cen schovej za protokol (např. `PriceProvider`), aby šel vyměnit.
 - **Výpočty**
@@ -83,7 +91,7 @@ Kontrola vzhledu: když mám obrazovku otevřenou v simulátoru, udělej `xcrun 
 - `numeric` dekóduj do `Decimal` a jednou testem ověř, že se hodnota jako 0.1 nezkreslí. Kdyby ano, načítej sloupec jako text (`quantity::text`) a převeď ho sám.
 - Sloupce typu `date` (trade_date, price_date, rate_date) přicházejí jako text `YYYY-MM-DD`. Převáděj je jednou pomocnou funkcí s pevnou časovou zónou, ať se datum neposune o den.
 - Serverové funkce volej přes `supabase.functions.invoke(...)`. Jejich kód je v `supabase/functions/<název>/index.ts` (TypeScript, Deno). Navržené názvy: `prices`, `intraday`, `asset-search`, `news`, `delete-account` a plánované `cnb-rates` a `refresh-prices`. Funkce ověří přihlášeného uživatele, započítá dotaz do `api_usage` a do mezipaměti zapisuje servisním klíčem z proměnných prostředí. Nasazuji je já – napiš mi přesný postup.
-- AI shrnutí ve funkci `news`: oficiální SDK Anthropic (`npm:@anthropic-ai/sdk`) a model `claude-haiku-5-5` s vypnutým uvažováním (thinking) – shrnutí ho nepotřebuje a odhad nákladů v dokumentaci s ním nepočítá. Přesné volání ověř v aktuální dokumentaci, neodhaduj ho. Když shrnutí nevznikne, novinka se zobrazí bez něj.
+- AI shrnutí ve funkci `news`: oficiální SDK Anthropic (`npm:@anthropic-ai/sdk`) a model `claude-haiku-5-5` s vypnutým uvažováním (thinking) – shrnutí ho nepotřebuje a odhad nákladů v dokumentaci s ním nepočítá. Pozor: u tohoto modelu je uvažování zapnuté i tehdy, když parametr `thinking` vynecháš; vypíná se výslovně `thinking: {type: "disabled"}`, a to jen při úsilí (effort) `high` nebo nižším (výchozí `medium` vyhovuje). Přesné volání v SDK ověř v aktuální dokumentaci, neodhaduj ho. Když shrnutí nevznikne, novinka se zobrazí bez něj.
 - **Změny databáze** jen novým číslovaným souborem `supabase/sql/002_popis.sql`, `003_…`. Starší soubory neměň: na VPS se spustí popořadě a musí vytvořit stejnou databázi. Spouštím je já v SQL Editoru. Testovací data patří do `supabase/seed/` a na ostrý server se nespouští.
 
 ## Bezpečnost
@@ -150,6 +158,8 @@ supabase/seed/        testovací data jen pro vývojový server
 supabase/functions/   serverové funkce
 ```
 
+Prázdné složky drží v Gitu soubor `.gitkeep`. Až ve složce bude jiný soubor, `.gitkeep` z ní smíš bez ptaní smazat.
+
 Názvy v kódu jsou anglicky a odpovídají databázi (Portfolio, Transaction, Asset…), texty v aplikaci a komentáře česky. Ukázková data pro funkci 15 poslouží i pro `#Preview`, takže náhledy fungují bez sítě.
 
 ## Plán
@@ -161,7 +171,7 @@ Každý krok končí aplikací, která jde spustit.
 - [x] Dokumentace 2.2 a Figma (26 obrazovek, světlá i tmavá verze)
 - [x] Databáze 001 ověřená včetně RLS se dvěma účty (10. 11. 2026, Supabase ve WSL)
 - [x] Hostovaná Supabase Free: spuštěný 001, založený testovací účet (potvrzeno 15. 11. 2026)
-- [x] supabase-swift 2.30.0 v projektu a fungující testovací přihlášení (ContentView) (15. 11. 2026)
+- [x] supabase-swift v projektu a fungující testovací přihlášení (ContentView) (15. 11. 2026)
 
 **0. Základ**
 
@@ -172,7 +182,7 @@ Každý krok končí aplikací, která jde spustit.
 **1. Účet (funkce 1)**
 
 - [ ] 1.1 Úvod, přihlášení e-mailem, odhlášení (dočasně ve Více). Testovací ContentView smaž.
-- [ ] 1.2 Registrace, ověření e-mailu šestimístným kódem, obnova hesla odkazem v e-mailu. Napiš mi, co nastavit v Supabase (šablony e-mailů, adresu pro návrat do aplikace).
+- [ ] 1.2 Registrace, ověření e-mailu šestimístným kódem, obnova hesla odkazem v e-mailu. Napiš mi, co nastavit v Supabase (šablony e-mailů, adresu pro návrat do aplikace). Před tímto krokem zvolím konečné bundle ID (teď je `test.Kolbin`); po vydání v App Store už nejde změnit.
 - [ ] 1.3 Přihlášení přes Apple – až budu mít Apple Developer Program.
 - [ ] 1.4 Nastavení zabezpečení, vytvoření PINu, odemknutí aplikace (Face ID přes LocalAuthentication, PIN jen jako hash v Keychain).
 - [ ] 1.5 Smazání účtu (serverová funkce `delete-account`).
@@ -187,7 +197,7 @@ Každý krok končí aplikací, která jde spustit.
 **3. Tržní data ze serveru (funkce 6, 7)**
 
 - [ ] 3.1 Funkce `cnb-rates` s denním spouštěním; přepočet měn v aplikaci.
-- [ ] 3.2 Funkce `prices` (EODHD, dávkově, historii jen jednou) a `asset-search` (EODHD a OpenFIGI). Pro vývoj stačí klíč „demo“, funguje třeba pro AAPL.US a BTC-USD.CC.
+- [ ] 3.2 Funkce `prices` (EODHD, dávkově, historii jen jednou) a `asset-search` (EODHD a OpenFIGI). Pro vývoj stačí klíč „demo“, funguje třeba pro AAPL.US a BTC-USD.CC. Nová aktiva vkládá jen `asset-search` servisním klíčem; soubor `002_…sql` zruší pravidlo `aktiva_pridani`, takže uživatelé aktiva už jen čtou.
 - [ ] 3.3 Kopie tržních dat v SwiftData; čtení telefon → server → funkce.
 
 **4. Přehled a grafy (funkce 5, 8)**
@@ -216,4 +226,4 @@ Každý krok končí aplikací, která jde spustit.
 
 **8. Před odevzdáním**
 
-- [ ] Test RLS se dvěma účty, přechod na VPS (SQL popořadě, funkce, klíče), Xcode Cloud, TestFlight, App Store.
+- [ ] Test RLS se dvěma účty, přechod na VPS (SQL popořadě, funkce, klíče), build pro App Store v Xcode 27, TestFlight, App Store.

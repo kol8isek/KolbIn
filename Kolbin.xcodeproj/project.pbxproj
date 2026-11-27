@@ -274,7 +274,6 @@
 			mainGroup = 0A3000000000000000000001;
 			packageReferences = (
 				0A6000000000000000000001 /* XCRemoteSwiftPackageReference "supabase-swift" */,
-				0A6000000000000000000002 /* XCRemoteSwiftPackageReference "xctest-dynamic-overlay" */,
 			);
 			productRefGroup = 0A3000000000000000000002 /* Products */;
 			projectDirPath = "";
@@ -583,15 +582,7 @@
 			repositoryURL = "https://github.com/supabase/supabase-swift";
 			requirement = {
 				kind = exactVersion;
-				version = 2.30.0;
-			};
-		};
-		0A6000000000000000000002 /* XCRemoteSwiftPackageReference "xctest-dynamic-overlay" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/pointfreeco/xctest-dynamic-overlay";
-			requirement = {
-				kind = exactVersion;
-				version = 1.9.0;
+				version = 2.55.8;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
