@@ -31,14 +31,16 @@ struct AppButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .textStyle(.textBold)
-            .lineLimit(1)
+            // Při velkém písmu se text zalomí do dvou řádků a tlačítko se zvětší,
+            // místo aby se text ořízl.
+            .lineLimit(2)
+            .multilineTextAlignment(.center)
             .foregroundStyle(foregroundColor)
             .padding(.horizontal, 24)
             .frame(maxWidth: .infinity, minHeight: 54)
             .background(backgroundColor, in: Capsule())
             .contentShape(Capsule())
-            // Při stisku tlačítko krátce zesvětlí, stejně jako systémová tlačítka.
-            .opacity(configuration.isPressed ? 0.7 : 1)
+            .pressEffect(isPressed: configuration.isPressed)
             .opacity(isEnabled ? 1 : 0.4)
     }
 
@@ -58,5 +60,33 @@ struct AppButtonStyle: ButtonStyle {
         case .quiet: return .clear
         case .white: return .white
         }
+    }
+}
+
+// Styl pro tlačítka s vlastním vzhledem (např. čip), který přidá jen reakci na stisk.
+struct PressableButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .pressEffect(isPressed: configuration.isPressed)
+    }
+}
+
+// Reakce na stisk: prvek se jemně zmenší na 97 %, podobně jako prvky v iOS.
+// Když má uživatel zapnuté Omezit pohyb, prvek se místo zmenšení jen zesvětlí.
+private struct PressEffect: ViewModifier {
+    let isPressed: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(isPressed && !reduceMotion ? 0.97 : 1)
+            .opacity(isPressed && reduceMotion ? 0.7 : 1)
+            .animation(.snappy(duration: 0.2), value: isPressed)
+    }
+}
+
+extension View {
+    func pressEffect(isPressed: Bool) -> some View {
+        modifier(PressEffect(isPressed: isPressed))
     }
 }

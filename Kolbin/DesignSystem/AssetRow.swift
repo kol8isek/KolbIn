@@ -15,32 +15,45 @@ struct AssetRow: View {
     let currencyCode: String    // měna hodnoty, např. „CZK“
     var change: Decimal? = nil  // změna jako podíl: 0,024 znamená 2,4 %
 
+    // Velikost textu nastavená v telefonu (Dynamic Type).
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
+        // Při největších velikostech textu (pro zrakově postižené) by se název a hodnota
+        // vedle sebe nevešly a ořízly by se. Hodnota se proto přesune pod název.
+        let isLargeText = dynamicTypeSize.isAccessibilitySize
+        let layout = isLargeText
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 12))
+
         HStack(spacing: 12) {
             AssetLogo(ticker: ticker)
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name)
-                    .textStyle(.textBold)
-                    .foregroundStyle(Color(.textPrimary))
-                Text(detail)
-                    .textStyle(.descriptionRegular)
-                    .foregroundStyle(Color(.textSecondary))
-            }
-            .lineLimit(1)
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            VStack(alignment: .trailing, spacing: 2) {
-                // Celé částky bez haléřů, jako ve Figmě.
-                Text(value, format: .currency(code: currencyCode).precision(.fractionLength(0)))
-                    .textStyle(.textBold)
-                    .monospacedDigit()
-                    .foregroundStyle(Color(.textPrimary))
-                if let change {
-                    ChangeLabel(change: change)
+            layout {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name)
+                        .textStyle(.textBold)
+                        .foregroundStyle(Color(.textPrimary))
+                    Text(detail)
+                        .textStyle(.descriptionRegular)
+                        .foregroundStyle(Color(.textSecondary))
                 }
+                .lineLimit(isLargeText ? nil : 1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                VStack(alignment: isLargeText ? .leading : .trailing, spacing: 2) {
+                    // Celé částky bez haléřů, jako ve Figmě.
+                    Text(value, format: .currency(code: currencyCode).precision(.fractionLength(0)))
+                        .textStyle(.textBold)
+                        .monospacedDigit()
+                        .foregroundStyle(Color(.textPrimary))
+                        .numberTransition(value: value)
+                    if let change {
+                        ChangeLabel(change: change)
+                    }
+                }
+                .lineLimit(1)
             }
-            .lineLimit(1)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -57,10 +70,13 @@ struct AssetLogo: View {
             .textStyle(.microBold)
             .foregroundStyle(Color(.textOnBrand))
             .lineLimit(1)
-            .minimumScaleFactor(0.7)   // delší zkratka se zmenší, aby se vešla
+            .minimumScaleFactor(0.6)   // delší zkratka se zmenší, aby se vešla
             .padding(.horizontal, 4)
             .frame(width: 44, height: 44)
             .background(Color(.bgBrand), in: Circle())
+            // Kolečko má pevnou velikost, proto zkratka roste s velikostí textu jen
+            // do určité míry. Je jen ozdobná – název aktiva je čitelný v řádku vedle.
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .accessibilityHidden(true) // VoiceOver přečte název aktiva z řádku
     }
 }
@@ -74,11 +90,12 @@ struct ChangeLabel: View {
         HStack(spacing: 2) {
             if change != 0 {
                 Image(systemName: change > 0 ? "arrow.up.right" : "arrow.down.right")
-                    .font(.system(size: 11, weight: .bold))
+                    .iconFont(size: 11, weight: .bold)
             }
             Text(abs(change), format: .percent.precision(.fractionLength(1)))
                 .textStyle(.descriptionBold)
                 .monospacedDigit()
+                .numberTransition(value: change)
         }
         .foregroundStyle(color)
         // VoiceOver šipku nevidí, proto dostane číslo i se znaménkem („+3,2 %“).

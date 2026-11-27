@@ -55,7 +55,7 @@ Ve Figmě je písmo Inter jen proto, že SF Pro se tam nevykresluje. V aplikaci 
 | Popis/Běžný | 14 | regular |
 | Drobný/Tučný | 12 | semibold |
 | Drobný/Běžný | 12 | regular |
-| Mikro/Tučný | 10 | semibold |
+| Mikro/Tučný | 11 (ve Figmě 10, viz Přístupnost) | semibold |
 | Klávesnice | 32 | light (číslice při zadávání PINu) |
 
 Velká čísla a titulky mají ve Figmě mírně zúžené prostrkání: Číslo/Hero −1,2, Číslo/Velké −0,8, Titulek/1 −0,6, Titulek/2 −0,3 (v SwiftUI `.tracking(...)`). U menších stylů ho vynech.
@@ -99,3 +99,26 @@ Ikony ber ze SF Symbols. Spodní lišta má pět záložek:
 | Více | square.grid.2x2 |
 
 Tlačítko „Pokračovat s Apple“ udělej přes `SignInWithAppleButton`. V tmavém režimu je bílé s černým textem, jak to vyžaduje Apple.
+
+## Přístupnost (podle Apple Human Interface Guidelines)
+
+Při výchozím nastavení telefonu vypadá aplikace jako ve Figmě. Kód ale navíc dodržuje tato pravidla Apple:
+
+- **Velikost textu (Dynamic Type).** Velikosti v tabulce Písmo platí pro výchozí velikost textu. Když si uživatel v Nastavení → Zpřístupnění písmo zvětší, zvětší se texty i ikony s významem (šipky, oko u hesla). Výšky komponent (tlačítko a pole 54, období 40, čip 36, štítek 24) jsou proto minimální, ne pevné. Při největších velikostech se v řádku aktiva hodnota přesune pod název.
+- **Nejmenší písmo 11 bodů.** Apple doporučuje na iPhonu nejméně 11 bodů, proto má Mikro/Tučný 11 místo 10.
+- **Zvýšený kontrast.** Text v barvě text/tertiary má na bílé kontrast 3,4 : 1 (v tmavém režimu 3,7 : 1), Apple ale u textu do 17 bodů žádá 4,5 : 1. Okraj pole border/subtle má 1,2 : 1. Pro nastavení Zpřístupnění → Zvýšit kontrast mají proto tyto barvy kontrastnější varianty:
+
+| Token | Světlá – zvýšený kontrast | Tmavá – zvýšený kontrast |
+|---|---|---|
+| text/tertiary | #5E5F5D (6,4 : 1) | #959694 (6,2 : 1) |
+| border/subtle | #8B8C8A (3,4 : 1) | #6E706D (3,7 : 1) |
+
+- **Plocha pro klepnutí** má aspoň 44 bodů na výšku i u menších prvků (odkaz „Vše ›“ v nadpisu sekce, čip).
+
+## Pohyb (podle Apple Human Interface Guidelines)
+
+Pohyb je krátký a jen tam, kde něco vysvětluje. Když má uživatel zapnuté Zpřístupnění → Pohyb → Omezit pohyb, místo pohybu se prvky jen prolnou nebo zesvětlí.
+
+- **Období:** bílá kapsle se na nově vybrané období plynule přesune, jako u systémového segmentového ovladače.
+- **Stisk:** tlačítka a čipy se při stisku jemně zmenší na 97 %.
+- **Čísla:** částky a procenta se při změně protočí na novou hodnotu.

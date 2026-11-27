@@ -39,9 +39,9 @@ struct FormField: View {
             HStack(spacing: 8) {
                 if let icon {
                     Image(systemName: icon)
-                        .font(.system(size: 15, weight: .medium))
+                        .iconFont(size: 15, weight: .medium)
                         .foregroundStyle(Color(.textTertiary))
-                        .frame(width: 24)
+                        .frame(minWidth: 24)
                         .accessibilityHidden(true)
                         // Klepnutí na ikonu projde až na podklad pole a začne psaní.
                         .allowsHitTesting(false)
@@ -68,7 +68,7 @@ struct FormField: View {
                         }
                     } label: {
                         Image(systemName: showsSecureText ? "eye.slash" : "eye")
-                            .font(.system(size: 15, weight: .medium))
+                            .iconFont(size: 15, weight: .medium)
                             .foregroundStyle(Color(.textTertiary))
                             .frame(width: 32, height: 44)
                             .contentShape(Rectangle())
@@ -78,7 +78,8 @@ struct FormField: View {
                 }
             }
             .padding(.horizontal, 16)
-            .frame(height: 54)
+            // Výška 54 bodů jako ve Figmě; při velkém písmu se pole zvětší.
+            .frame(minHeight: 54)
             .background {
                 ZStack {
                     // Stín karty jen při psaní, jako ve Figmě.

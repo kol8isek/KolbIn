@@ -25,9 +25,17 @@ struct SectionHeader: View {
                         Text(actionTitle)
                             .textStyle(.descriptionBold)
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 12, weight: .semibold))
+                            .iconFont(size: 12, weight: .semibold)
                     }
                     .foregroundStyle(Color(.textBrand))
+                    // Odkaz je jen tak vysoký jako text (asi 19 bodů). Plocha pro klepnutí
+                    // se zvětší na 44 bodů podle Apple, ale rozložení nadpisu zůstane stejné:
+                    // okraj se přidá a hned zase ubere.
+                    .padding(.vertical, 12)
+                    .padding(.leading, 8)
+                    .contentShape(Rectangle())
+                    .padding(.vertical, -12)
+                    .padding(.leading, -8)
                 }
                 .buttonStyle(.plain)
             }

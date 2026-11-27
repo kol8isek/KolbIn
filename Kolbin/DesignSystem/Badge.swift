@@ -28,7 +28,7 @@ struct Badge: View {
         HStack(spacing: 4) {
             if let icon {
                 Image(systemName: icon)
-                    .font(.system(size: 10, weight: .bold))
+                    .iconFont(size: 10, weight: .bold)
             }
             Text(text)
                 .textStyle(.smallBold)
@@ -36,7 +36,9 @@ struct Badge: View {
         .lineLimit(1)
         .foregroundStyle(foregroundColor)
         .padding(.horizontal, 10)
-        .frame(height: 24)
+        .padding(.vertical, 4)
+        // Výška 24 bodů jako ve Figmě; při velkém písmu se štítek zvětší.
+        .frame(minHeight: 24)
         .background(backgroundColor, in: Capsule())
     }
 

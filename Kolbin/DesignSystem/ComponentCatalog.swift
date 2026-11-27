@@ -12,6 +12,7 @@ struct ComponentCatalog: View {
     @State private var password = "heslo1234"
     @State private var quantity = "12"
     @State private var faceID = true
+    @State private var pricesChanged = false   // ukázka protočení čísel v řádcích aktiv
 
     var body: some View {
         ScrollView {
@@ -194,14 +195,24 @@ struct ComponentCatalog: View {
             Card(padding: 0, spacing: 0) {
                 // Desetinná čísla se zadávají textem, aby se do Decimal dostala přesně.
                 AssetRow(ticker: "NVDA", name: "NVIDIA", detail: "8 ks · Trading 212",
-                         value: 28_416, currencyCode: "CZK", change: Decimal(string: "0.032"))
+                         value: pricesChanged ? 29_105 : 28_416, currencyCode: "CZK",
+                         change: Decimal(string: pricesChanged ? "0.057" : "0.032"))
                 rowDivider(leading: 72)
                 AssetRow(ticker: "ČEZ", name: "ČEZ", detail: "40 ks · XTB",
-                         value: 39_880, currencyCode: "CZK", change: Decimal(string: "-0.011"))
+                         value: pricesChanged ? 39_412 : 39_880, currencyCode: "CZK",
+                         change: Decimal(string: pricesChanged ? "-0.023" : "-0.011"))
                 rowDivider(leading: 72)
                 AssetRow(ticker: "BTC", name: "Bitcoin", detail: "0,042 BTC · Coinbase",
-                         value: 105_960, currencyCode: "CZK", change: 0)
+                         value: pricesChanged ? 107_830 : 105_960, currencyCode: "CZK",
+                         change: Decimal(string: pricesChanged ? "0.018" : "0"))
             }
+            // Změna uvnitř withAnimation – čísla se protočí na nové hodnoty.
+            Button("Změnit ceny") {
+                withAnimation(.snappy) {
+                    pricesChanged.toggle()
+                }
+            }
+            .buttonStyle(AppButtonStyle(.secondary))
         }
     }
 
@@ -269,4 +280,12 @@ struct ComponentCatalog: View {
     ComponentCatalog()
         .environment(\.locale, Locale(identifier: "cs_CZ"))
         .preferredColorScheme(.dark)
+}
+
+// Velké písmo pro zrakově postižené (Nastavení → Zpřístupnění → Větší text).
+// Slouží ke kontrole, že se komponenty zvětší a text se neořízne.
+#Preview("Velké písmo") {
+    ComponentCatalog()
+        .environment(\.locale, Locale(identifier: "cs_CZ"))
+        .dynamicTypeSize(.accessibility2)
 }

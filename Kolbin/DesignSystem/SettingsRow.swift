@@ -68,7 +68,7 @@ struct SettingsRow: View {
                     .foregroundStyle(Color(.textTertiary))
             }
             Image(systemName: "chevron.right")
-                .font(.system(size: 13, weight: .semibold))
+                .iconFont(size: 13, weight: .semibold)
                 .foregroundStyle(Color(.textTertiary))
         case .toggle(let isOn):
             SwitchToggle(title: title, isOn: isOn)

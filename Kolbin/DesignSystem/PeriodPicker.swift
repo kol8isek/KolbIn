@@ -43,6 +43,12 @@ struct PeriodPicker: View {
     @Binding var selection: ChartPeriod
     var surface: Surface = .card
 
+    // Jmenný prostor pro matchedGeometryEffect: díky němu SwiftUI pozná, že bílá
+    // kapsle u starého a nového období je „ta samá“, a plynule ji přesune.
+    @Namespace private var selectionAnimation
+    // Zda má uživatel zapnuté Zpřístupnění → Pohyb → Omezit pohyb.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         HStack(spacing: 4) {
             ForEach(ChartPeriod.allCases, id: \.self) { period in
@@ -50,7 +56,8 @@ struct PeriodPicker: View {
             }
         }
         .padding(4)
-        .frame(height: 40)
+        // Výška 40 bodů jako ve Figmě; při velkém písmu se přepínač zvětší.
+        .frame(minHeight: 40)
         .background(trackColor, in: Capsule())
     }
 
@@ -58,18 +65,28 @@ struct PeriodPicker: View {
     private func segment(for period: ChartPeriod) -> some View {
         let isSelected = period == selection
         return Button {
-            // Výběr se změní s krátkou animací (bílá kapsle se plynule prolne).
-            withAnimation(.easeInOut(duration: 0.2)) {
+            // Bílá kapsle se na nové období přesune s krátkou pružnou animací,
+            // jako u systémového segmentového ovladače. Při omezeném pohybu
+            // se jen prolne na novém místě.
+            withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy(duration: 0.3)) {
                 selection = period
             }
         } label: {
             Text(period.title)
                 .textStyle(.descriptionBold)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)   // při velkém písmu se popisek raději trochu zmenší
                 .foregroundStyle(isSelected ? selectedTextColor : textColor)
+                .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background {
                     if isSelected {
-                        selectedBackground
+                        if reduceMotion {
+                            selectedBackground
+                        } else {
+                            selectedBackground
+                                .matchedGeometryEffect(id: "vybrané období", in: selectionAnimation)
+                        }
                     }
                 }
                 .contentShape(Capsule())

@@ -14,7 +14,9 @@ struct Chip: View {
                 .lineLimit(1)
                 .foregroundStyle(isSelected ? Color(.buttonOnPrimary) : Color(.textPrimary))
                 .padding(.horizontal, 16)
-                .frame(height: 36)
+                .padding(.vertical, 8)
+                // Výška 36 bodů jako ve Figmě; při velkém písmu se čip zvětší.
+                .frame(minHeight: 36)
                 .background(isSelected ? Color(.buttonPrimary) : Color(.bgSurface), in: Capsule())
                 .overlay {
                     // Nevybraný čip má okraj, aby byl vidět i na bílé kartě.
@@ -22,8 +24,14 @@ struct Chip: View {
                         Capsule().strokeBorder(Color(.borderSubtle), lineWidth: 1)
                     }
                 }
+                // Plocha pro klepnutí je vyšší než čip (44 bodů podle Apple),
+                // ale rozložení zůstane stejné: okraj se přidá a hned zase ubere.
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
+                .padding(.vertical, -4)
         }
-        .buttonStyle(.plain)
+        // Při stisku se čip jemně zmenší, stejně jako tlačítka (styl je v AppButtonStyle.swift).
+        .buttonStyle(PressableButtonStyle())
         // VoiceOver přečte, který čip je vybraný.
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
