@@ -8,7 +8,6 @@
 
 /* Begin PBXBuildFile section */
 		0A2000000000000000000010 /* MainApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000010 /* MainApp.swift */; };
-		0A2000000000000000000011 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000011 /* ContentView.swift */; };
 		0A2000000000000000000012 /* Supabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000012 /* Supabase.swift */; };
 		0A2000000000000000000013 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000013 /* Assets.xcassets */; };
 		0A2000000000000000000020 /* KolbinTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000020 /* KolbinTests.swift */; };
@@ -38,6 +37,13 @@
 		0A2000000000000000000057 /* WatchlistView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000057 /* WatchlistView.swift */; };
 		0A2000000000000000000058 /* NewsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000058 /* NewsView.swift */; };
 		0A2000000000000000000059 /* MoreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000059 /* MoreView.swift */; };
+		0A200000000000000000005A /* AppInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000005A /* AppInfo.swift */; };
+		0A200000000000000000005B /* EmailValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000005B /* EmailValidation.swift */; };
+		0A200000000000000000005C /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000005C /* WelcomeView.swift */; };
+		0A200000000000000000005D /* WelcomeIllustration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000005D /* WelcomeIllustration.swift */; };
+		0A200000000000000000005E /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000005E /* SignInView.swift */; };
+		0A200000000000000000005F /* EmailValidationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000005F /* EmailValidationTests.swift */; };
+		0A2000000000000000000060 /* AccountErrorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000060 /* AccountErrorTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -54,7 +60,6 @@
 		0A1000000000000000000001 /* Kolbin.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Kolbin.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0A1000000000000000000002 /* KolbinTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KolbinTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		0A1000000000000000000010 /* MainApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainApp.swift; sourceTree = "<group>"; };
-		0A1000000000000000000011 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		0A1000000000000000000012 /* Supabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Supabase.swift; sourceTree = "<group>"; };
 		0A1000000000000000000013 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		0A1000000000000000000020 /* KolbinTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KolbinTests.swift; sourceTree = "<group>"; };
@@ -83,6 +88,13 @@
 		0A1000000000000000000057 /* WatchlistView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchlistView.swift; sourceTree = "<group>"; };
 		0A1000000000000000000058 /* NewsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewsView.swift; sourceTree = "<group>"; };
 		0A1000000000000000000059 /* MoreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoreView.swift; sourceTree = "<group>"; };
+		0A100000000000000000005A /* AppInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppInfo.swift; sourceTree = "<group>"; };
+		0A100000000000000000005B /* EmailValidation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmailValidation.swift; sourceTree = "<group>"; };
+		0A100000000000000000005C /* WelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeView.swift; sourceTree = "<group>"; };
+		0A100000000000000000005D /* WelcomeIllustration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeIllustration.swift; sourceTree = "<group>"; };
+		0A100000000000000000005E /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
+		0A100000000000000000005F /* EmailValidationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmailValidationTests.swift; sourceTree = "<group>"; };
+		0A1000000000000000000060 /* AccountErrorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountErrorTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -141,6 +153,8 @@
 			isa = PBXGroup;
 			children = (
 				0A1000000000000000000020 /* KolbinTests.swift */,
+				0A100000000000000000005F /* EmailValidationTests.swift */,
+				0A1000000000000000000060 /* AccountErrorTests.swift */,
 			);
 			path = KolbinTests;
 			sourceTree = "<group>";
@@ -149,7 +163,6 @@
 			isa = PBXGroup;
 			children = (
 				0A1000000000000000000010 /* MainApp.swift */,
-				0A1000000000000000000011 /* ContentView.swift */,
 				0A1000000000000000000052 /* RootView.swift */,
 				0A1000000000000000000053 /* MainTabView.swift */,
 			);
@@ -160,6 +173,7 @@
 			isa = PBXGroup;
 			children = (
 				0A1000000000000000000050 /* SupabaseConfig.swift */,
+				0A100000000000000000005A /* AppInfo.swift */,
 			);
 			path = Config;
 			sourceTree = "<group>";
@@ -219,6 +233,7 @@
 		0A3000000000000000000016 /* Utilities */ = {
 			isa = PBXGroup;
 			children = (
+				0A100000000000000000005B /* EmailValidation.swift */,
 			);
 			path = Utilities;
 			sourceTree = "<group>";
@@ -227,6 +242,9 @@
 			isa = PBXGroup;
 			children = (
 				0A1000000000000000000054 /* OfflineView.swift */,
+				0A100000000000000000005C /* WelcomeView.swift */,
+				0A100000000000000000005D /* WelcomeIllustration.swift */,
+				0A100000000000000000005E /* SignInView.swift */,
 			);
 			path = Auth;
 			sourceTree = "<group>";
@@ -384,7 +402,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				0A2000000000000000000010 /* MainApp.swift in Sources */,
-				0A2000000000000000000011 /* ContentView.swift in Sources */,
 				0A2000000000000000000012 /* Supabase.swift in Sources */,
 				0A2000000000000000000050 /* SupabaseConfig.swift in Sources */,
 				0A2000000000000000000040 /* TextStyle.swift in Sources */,
@@ -411,6 +428,11 @@
 				0A2000000000000000000057 /* WatchlistView.swift in Sources */,
 				0A2000000000000000000058 /* NewsView.swift in Sources */,
 				0A2000000000000000000059 /* MoreView.swift in Sources */,
+				0A200000000000000000005A /* AppInfo.swift in Sources */,
+				0A200000000000000000005B /* EmailValidation.swift in Sources */,
+				0A200000000000000000005C /* WelcomeView.swift in Sources */,
+				0A200000000000000000005D /* WelcomeIllustration.swift in Sources */,
+				0A200000000000000000005E /* SignInView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -419,6 +441,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				0A2000000000000000000020 /* KolbinTests.swift in Sources */,
+				0A200000000000000000005F /* EmailValidationTests.swift in Sources */,
+				0A2000000000000000000060 /* AccountErrorTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

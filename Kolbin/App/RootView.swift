@@ -12,8 +12,7 @@ struct RootView: View {
             case .checking:
                 LaunchView()
             case .signedOut:
-                // DOČASNĚ do kroku 1.1: testovací přihlášení místo obrazovky Úvod.
-                ContentView()
+                WelcomeView()
             case .offline:
                 OfflineView()
             case .signedIn:

@@ -181,7 +181,7 @@ Každý krok končí aplikací, která jde spustit.
 
 **1. Účet (funkce 1)**
 
-- [ ] 1.1 Úvod, přihlášení e-mailem, odhlášení (dočasně ve Více). Testovací ContentView smaž.
+- [x] 1.1 (27. 11. 2026) Úvod, přihlášení e-mailem, odhlášení (dočasně ve Více). Testovací ContentView smaž.
 - [ ] 1.2 Registrace, ověření e-mailu šestimístným kódem, obnova hesla odkazem v e-mailu. Napiš mi, co nastavit v Supabase (šablony e-mailů, adresu pro návrat do aplikace). Před tímto krokem zvolím konečné bundle ID (teď je `test.Kolbin`); po vydání v App Store už nejde změnit.
 - [ ] 1.3 Přihlášení přes Apple – až budu mít Apple Developer Program.
 - [ ] 1.4 Nastavení zabezpečení, vytvoření PINu, odemknutí aplikace (Face ID přes LocalAuthentication, PIN jen jako hash v Keychain).

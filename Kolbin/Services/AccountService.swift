@@ -47,6 +47,16 @@ final class AccountService {
         await refreshExpiredSession()
     }
 
+    // Přihlásí uživatele e-mailem a heslem. Když se to povede, knihovna ohlásí událost
+    // signedIn a stav se v start() přepne sám. Když ne, vyhodí AccountError s českou hláškou.
+    func signIn(email: String, password: String) async throws {
+        do {
+            try await supabase.auth.signIn(email: email, password: password)
+        } catch {
+            throw AccountError(error)
+        }
+    }
+
     // Odhlásí uživatele. Knihovna nejdřív smaže přihlášení uložené v telefonu a ohlásí
     // odhlášení (stav se tím přepne na signedOut), teprve potom to oznámí serveru.
     // Chyba tedy nastane jen bez internetu a znamená, že se to server nedozví hned –
@@ -80,6 +90,46 @@ final class AccountService {
         } catch {
             // Server přihlášení odmítl (např. smazaný účet), knihovna uživatele odhlásila.
             state = .signedOut
+        }
+    }
+}
+
+// Chyby při práci s účtem, každá se srozumitelnou českou hláškou.
+// LocalizedError znamená, že hlášku vrací errorDescription, takže ji obrazovka
+// zobrazí přes error.localizedDescription a nemusí znát chyby knihovny Supabase.
+enum AccountError: LocalizedError {
+    case wrongCredentials   // špatný e-mail nebo heslo
+    case emailNotConfirmed  // e-mail ještě nebyl ověřený kódem
+    case tooManyAttempts    // server dočasně odmítá další pokusy
+    case offline            // chyba sítě
+    case unknown            // cokoli jiného
+
+    // Převede chybu z knihovny (nebo ze sítě) na chybu účtu.
+    init(_ error: Error) {
+        if error is URLError {
+            self = .offline
+            return
+        }
+        // „as?“ zkusí chybu převést na typ AuthError; když to nejde, je to jiná chyba.
+        guard let authError = error as? AuthError else {
+            self = .unknown
+            return
+        }
+        switch authError.errorCode {
+        case .invalidCredentials: self = .wrongCredentials
+        case .emailNotConfirmed: self = .emailNotConfirmed
+        case .overRequestRateLimit: self = .tooManyAttempts
+        default: self = .unknown
+        }
+    }
+
+    var errorDescription: String? {
+        switch self {
+        case .wrongCredentials: return "Nesprávný e-mail nebo heslo."
+        case .emailNotConfirmed: return "E-mail ještě není ověřený. Ověřte ho kódem, který vám přišel e-mailem."
+        case .tooManyAttempts: return "Příliš mnoho pokusů. Zkuste to za chvíli znovu."
+        case .offline: return "Nejste připojeni k internetu. Připojte se a zkuste to znovu."
+        case .unknown: return "Přihlášení se nepovedlo. Zkuste to prosím znovu."
         }
     }
 }

@@ -15,6 +15,7 @@ struct FormField: View {
     var icon: String? = nil      // ikona SF Symbols vlevo
     var suffix: String? = nil    // jednotka vpravo, např. „ks“ nebo „USD“
     var isSecure: Bool = false   // heslo: místo znaků tečky a tlačítko s okem
+    var isValid: Bool = false    // zelená fajfka vpravo, když má hodnota správný tvar
 
     // Vnitřní textová pole. Heslo má dvě (s tečkami a čitelné), ostatní pole jen jedno.
     private enum Input {
@@ -55,6 +56,14 @@ struct FormField: View {
                     Text(suffix)
                         .textStyle(.textRegular)
                         .foregroundStyle(Color(.textTertiary))
+                        .allowsHitTesting(false)
+                }
+
+                if isValid {
+                    Image(systemName: "checkmark")
+                        .iconFont(size: 15, weight: .bold)
+                        .foregroundStyle(Color(.statusPositive))
+                        .accessibilityLabel("Správný tvar")
                         .allowsHitTesting(false)
                 }
 

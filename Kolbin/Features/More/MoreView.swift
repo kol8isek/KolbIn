@@ -1,7 +1,7 @@
 import SwiftUI
 
 // Záložka Více. Zatím prázdná, obrazovka vznikne v kroku 7.1.
-// DOČASNĚ do kroku 1.1 je tu tlačítko Odhlásit, aby šlo vyzkoušet odhlášení.
+// Tlačítko Odhlásit se je tu dočasně, v kroku 7.1 se přesune do obrazovky Více.
 struct MoreView: View {
     @Environment(AccountService.self) private var account
 
