@@ -16,6 +16,7 @@ struct FormField: View {
     var suffix: String? = nil    // jednotka vpravo, např. „ks“ nebo „USD“
     var isSecure: Bool = false   // heslo: místo znaků tečky a tlačítko s okem
     var isValid: Bool = false    // zelená fajfka vpravo, když má hodnota správný tvar
+    var canReveal: Bool = true   // u hesla tlačítko s okem (pole Potvrzení hesla ho ve Figmě nemá)
 
     // Vnitřní textová pole. Heslo má dvě (s tečkami a čitelné), ostatní pole jen jedno.
     private enum Input {
@@ -67,7 +68,7 @@ struct FormField: View {
                         .allowsHitTesting(false)
                 }
 
-                if isSecure {
+                if isSecure && canReveal {
                     Button {
                         let wasTyping = isFocused
                         showsSecureText.toggle()

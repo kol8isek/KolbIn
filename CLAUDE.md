@@ -43,7 +43,8 @@ Podrobnosti:
 Vyvíjím na Macu s **Xcode 27.2** (macOS 26). Platí tohle:
 
 - Deployment target je iOS 17.0. Aplikace je jen pro iPhone a jen na výšku, stejně jako návrh ve Figmě.
-- Kód musí běžet na iOS 17. Xcode 27 nabízí i API z iOS 18 a novějších – ta nepoužívej, ani přes `if #available`. Typicky: `Tab(...)` v TabView (použij `.tabItem`), `MeshGradient`, `ScrollPosition`, `onScrollGeometryChange`, `#Unique` a `#Index` v SwiftData. Když si nejsi jistý, od které verze iOS nějaké API existuje, vyber starší řešení.
+- Kód musí běžet na iOS 17. API z iOS 18 a novějších (např. Liquid Glass z iOS 26) smíš použít jen uvnitř `if #available(iOS …, *)` nebo `@available` a vždy s jednoduchou náhradou pro starší iOS – uživatel na starším iOS dostane trochu jiný vzhled, ne chybu. Takových míst drž málo a schovej je do jednoho pomocného modifikátoru nebo komponenty, ne rozeseté po obrazovkách. Co nejde podmínit, nepoužívej vůbec: `#Unique` a `#Index` v SwiftData (mění databázi), Swift Testing. Když si nejsi jistý, od které verze iOS nějaké API existuje, ověř to, nebo vyber starší řešení.
+- Jako podklad smíš číst skilly ze `swift-ios-skills` (github.com/dpearson2699/swift-ios-skills, staženo mimo projekt, neinstalovat). Cílí na iOS 26 a Swift 6.3, proto jejich rady převeď na iOS 17 a Swift 5 podle pravidel výše a kód z nich nekopíruj.
 - Použít můžeš SwiftUI pro iOS 17 (`@Observable`, `@Bindable`, `NavigationStack`, `ContentUnavailableView`), SwiftData, Swift Charts (i `SectorMark` a `chartXSelection`) a `#Preview`.
 - Projekt je v jazykovém režimu Swift 5. Nepřepínej ho na Swift 6 – jeho přísné kontroly souběžnosti by kód zbytečně zkomplikovaly.
 - Testy piš v XCTest (tak to stojí v dokumentaci), ne ve Swift Testing.
@@ -182,7 +183,7 @@ Každý krok končí aplikací, která jde spustit.
 **1. Účet (funkce 1)**
 
 - [x] 1.1 (27. 11. 2026) Úvod, přihlášení e-mailem, odhlášení (dočasně ve Více). Testovací ContentView smaž.
-- [ ] 1.2 Registrace, ověření e-mailu šestimístným kódem, obnova hesla odkazem v e-mailu. Napiš mi, co nastavit v Supabase (šablony e-mailů, adresu pro návrat do aplikace). Před tímto krokem zvolím konečné bundle ID (teď je `test.Kolbin`); po vydání v App Store už nejde změnit.
+- [x] 1.2 (27. 11. 2026) Registrace, ověření e-mailu šestimístným kódem, obnova hesla odkazem v e-mailu. Napiš mi, co nastavit v Supabase (šablony e-mailů, adresu pro návrat do aplikace). Bundle ID je `io.github.kol8isek.portfolio`, adresa pro návrat `io.github.kol8isek.portfolio://obnova-hesla`. E-maily posílá vlastní SMTP (Gmail s heslem aplikace, jen pro vývoj), šablony a postup nastavení jsou v `supabase/templates/`.
 - [ ] 1.3 Přihlášení přes Apple – až budu mít Apple Developer Program.
 - [ ] 1.4 Nastavení zabezpečení, vytvoření PINu, odemknutí aplikace (Face ID přes LocalAuthentication, PIN jen jako hash v Keychain).
 - [ ] 1.5 Smazání účtu (serverová funkce `delete-account`).

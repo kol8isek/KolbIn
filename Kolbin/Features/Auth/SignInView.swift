@@ -4,17 +4,13 @@ import SwiftUI
 // Přihlášení s Apple (krok 1.3) a „Příště přes Face ID“ (krok 1.4) přibudou později.
 struct SignInView: View {
     @Environment(AccountService.self) private var account
-
-    // Pole formuláře, do kterých jde psát – podle nich se přesouvá kurzor.
-    private enum Field {
-        case email, password
-    }
+    @Binding var path: [AuthRoute]
 
     @State private var email = ""
     @State private var password = ""
     @State private var errorMessage: String?   // česká chyba pod polem Heslo, nebo nic
     @State private var isSigningIn = false      // právě probíhá přihlašování
-    @FocusState private var focusedField: Field?
+    @FocusState private var focusedField: AuthField?
 
     // Tlačítko Přihlásit se jde stisknout, jen když má e-mail správný tvar a heslo není prázdné.
     private var canSignIn: Bool {
@@ -22,8 +18,7 @@ struct SignInView: View {
     }
 
     var body: some View {
-        // ScrollView: při velkém písmu nebo otevřené klávesnici jde obsahem posouvat.
-        ScrollView {
+        AuthScreenLayout {
             VStack(alignment: .leading, spacing: 0) {
                 AppLogo(size: 56)
                     .floatingShadow()
@@ -61,38 +56,20 @@ struct SignInView: View {
                 }
 
                 if let errorMessage {
-                    Label(errorMessage, systemImage: "exclamationmark.circle.fill")
-                        .textStyle(.descriptionRegular)
-                        .foregroundStyle(Color(.statusNegative))
+                    FormErrorText(errorMessage)
                         .padding(.top, 10)
                 }
 
-                NavigationLink("Zapomenuté heslo?") {
-                    AuthComingSoonView(title: "Obnova hesla", systemImage: "key")
+                Button("Zapomenuté heslo?") {
+                    path.append(.forgotPassword(email: email.trimmingCharacters(in: .whitespaces)))
                 }
+                .buttonStyle(.plain)
                 .textStyle(.textBold)
                 .foregroundStyle(Color(.textBrand))
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.top, 12)
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 8)
-        }
-        // Tažením obsahu dolů se klávesnice schová.
-        .scrollDismissesKeyboard(.interactively)
-        // Tlačítko je přilepené dole; při otevřené klávesnici se posune nad ni.
-        .safeAreaInset(edge: .bottom) {
-            bottomActions
-        }
-        .background(Color(.bgCanvas))
-        .navigationBarTitleDisplayMode(.inline)
-        // Jakmile uživatel začne psát znovu, stará chyba zmizí.
-        .onChange(of: email) { errorMessage = nil }
-        .onChange(of: password) { errorMessage = nil }
-    }
-
-    private var bottomActions: some View {
-        VStack(spacing: 12) {
+        } actions: {
             Button {
                 signIn()
             } label: {
@@ -105,26 +82,22 @@ struct SignInView: View {
             }
             .buttonStyle(AppButtonStyle(.primary))
             .disabled(!canSignIn)
-
-            // Během psaní je místa nad klávesnicí málo, proto se tento řádek schová
-            // a obě pole zůstanou vidět nad tlačítkem.
-            if focusedField == nil {
-                HStack(spacing: 4) {
-                    Text("Nemáte účet?")
-                        .foregroundStyle(Color(.textSecondary))
-                    NavigationLink("Vytvořit účet") {
-                        AuthComingSoonView(title: "Registrace", systemImage: "person.badge.plus")
-                    }
-                    .fontWeight(.semibold)
-                    .foregroundStyle(Color(.textBrand))
+        } secondaryActions: {
+            HStack(spacing: 4) {
+                Text("Nemáte účet?")
+                    .foregroundStyle(Color(.textSecondary))
+                Button("Vytvořit účet") {
+                    path.append(.signUp)
                 }
-                .textStyle(.textRegular)
+                .buttonStyle(.plain)
+                .fontWeight(.semibold)
+                .foregroundStyle(Color(.textBrand))
             }
+            .textStyle(.textRegular)
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 8)
-        .padding(.bottom, 8)
-        .background(Color(.bgCanvas))
+        // Jakmile uživatel začne psát znovu, stará chyba zmizí.
+        .onChange(of: email) { errorMessage = nil }
+        .onChange(of: password) { errorMessage = nil }
     }
 
     // Spustí přihlášení. Když se povede, aplikace se sama přepne na záložky
@@ -133,13 +106,17 @@ struct SignInView: View {
         guard canSignIn else { return }
         focusedField = nil       // schová klávesnici
         isSigningIn = true
+        let trimmedEmail = email.trimmingCharacters(in: .whitespaces)
         // Task spustí asynchronní přihlášení, aniž by zablokoval rozhraní.
         Task {
             do {
-                try await account.signIn(
-                    email: email.trimmingCharacters(in: .whitespaces),
-                    password: password
-                )
+                try await account.signIn(email: trimmedEmail, password: password)
+            } catch AccountError.emailNotConfirmed {
+                // Účet existuje, ale e-mail nebyl ověřený: pošle se nový kód a otevře ověření.
+                // Když se kód poslat nepodaří (např. před minutou už jeden odešel), obrazovka
+                // ověření nabídne poslat ho znovu.
+                try? await account.resendSignUpCode(email: trimmedEmail)
+                path.append(.verifyEmail(email: trimmedEmail))
             } catch {
                 errorMessage = error.localizedDescription
             }
@@ -148,30 +125,16 @@ struct SignInView: View {
     }
 }
 
-// Dočasná obrazovka pro registraci a obnovu hesla, které přibudou v kroku 1.2.
-struct AuthComingSoonView: View {
-    let title: String
-    let systemImage: String
-
-    var body: some View {
-        ComingSoonView(title: title, systemImage: systemImage, step: "1.2")
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(.bgCanvas))
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
 #Preview("Světlý režim") {
     NavigationStack {
-        SignInView()
+        SignInView(path: .constant([]))
     }
     .environment(AccountService())
 }
 
 #Preview("Tmavý režim") {
     NavigationStack {
-        SignInView()
+        SignInView(path: .constant([]))
     }
     .environment(AccountService())
     .preferredColorScheme(.dark)

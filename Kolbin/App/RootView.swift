@@ -17,6 +17,8 @@ struct RootView: View {
                 OfflineView()
             case .signedIn:
                 MainTabView()
+            case .settingNewPassword:
+                NewPasswordView()
             }
         }
         // Přechod mezi obrazovkami se krátce prolne.
@@ -25,6 +27,29 @@ struct RootView: View {
         .task {
             await account.start()
         }
+        // iOS otevřelo v aplikaci adresu io.github.kol8isek.portfolio://… (odkaz z e-mailu).
+        .onOpenURL { url in
+            Task { await account.handleOpenURL(url) }
+        }
+        // Když odkaz z e-mailu nejde použít (vypršel), ukáže se okno s vysvětlením.
+        .alert("Odkaz nejde použít", isPresented: isShowingLinkError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(account.linkErrorMessage ?? "")
+        }
+    }
+
+    // Okno je vidět, dokud je ve službě chyba odkazu; zavřením se chyba smaže.
+    // Binding(get:set:) spojuje okno s hodnotou ve službě pro účet.
+    private var isShowingLinkError: Binding<Bool> {
+        Binding(
+            get: { account.linkErrorMessage != nil },
+            set: { isShowing in
+                if !isShowing {
+                    account.linkErrorMessage = nil
+                }
+            }
+        )
     }
 }
 

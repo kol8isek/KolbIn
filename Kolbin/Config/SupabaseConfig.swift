@@ -11,4 +11,9 @@ enum SupabaseConfig {
     // takže kdyby byl chybný, aplikace spadne hned při prvním spuštění během vývoje.
     static let url = URL(string: "https://dfcbpdvqjuxfvqvaptup.supabase.co")!
     static let publishableKey = "sb_publishable_zgWa4Ap6PVF8DgY1-VpJdw_uvqmkjPY"
+
+    // Adresa, na kterou vede odkaz pro obnovu hesla z e-mailu. Začíná vlastním
+    // schématem aplikace (Kolbin/Info.plist), takže ji iOS otevře v této aplikaci.
+    // Stejná adresa musí být v administraci Supabase mezi povolenými (Redirect URLs).
+    static let passwordResetURL = URL(string: "io.github.kol8isek.portfolio://obnova-hesla")!
 }

@@ -44,6 +44,19 @@
 		0A200000000000000000005E /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000005E /* SignInView.swift */; };
 		0A200000000000000000005F /* EmailValidationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000005F /* EmailValidationTests.swift */; };
 		0A2000000000000000000060 /* AccountErrorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000060 /* AccountErrorTests.swift */; };
+		0A2000000000000000000062 /* PasswordStrength.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000062 /* PasswordStrength.swift */; };
+		0A2000000000000000000063 /* IconBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000063 /* IconBadge.swift */; };
+		0A2000000000000000000064 /* CodeField.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000064 /* CodeField.swift */; };
+		0A2000000000000000000065 /* CheckboxToggleStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000065 /* CheckboxToggleStyle.swift */; };
+		0A2000000000000000000066 /* FormErrorText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000066 /* FormErrorText.swift */; };
+		0A2000000000000000000067 /* AuthRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000067 /* AuthRoute.swift */; };
+		0A2000000000000000000068 /* AuthLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000068 /* AuthLayout.swift */; };
+		0A2000000000000000000069 /* NewPasswordFields.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000069 /* NewPasswordFields.swift */; };
+		0A200000000000000000006A /* SignUpView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000006A /* SignUpView.swift */; };
+		0A200000000000000000006B /* VerifyEmailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000006B /* VerifyEmailView.swift */; };
+		0A200000000000000000006C /* ForgotPasswordView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000006C /* ForgotPasswordView.swift */; };
+		0A200000000000000000006D /* NewPasswordView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000006D /* NewPasswordView.swift */; };
+		0A200000000000000000006E /* PasswordStrengthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000006E /* PasswordStrengthTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -95,6 +108,20 @@
 		0A100000000000000000005E /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
 		0A100000000000000000005F /* EmailValidationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmailValidationTests.swift; sourceTree = "<group>"; };
 		0A1000000000000000000060 /* AccountErrorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountErrorTests.swift; sourceTree = "<group>"; };
+		0A1000000000000000000061 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		0A1000000000000000000062 /* PasswordStrength.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasswordStrength.swift; sourceTree = "<group>"; };
+		0A1000000000000000000063 /* IconBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IconBadge.swift; sourceTree = "<group>"; };
+		0A1000000000000000000064 /* CodeField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodeField.swift; sourceTree = "<group>"; };
+		0A1000000000000000000065 /* CheckboxToggleStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckboxToggleStyle.swift; sourceTree = "<group>"; };
+		0A1000000000000000000066 /* FormErrorText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormErrorText.swift; sourceTree = "<group>"; };
+		0A1000000000000000000067 /* AuthRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthRoute.swift; sourceTree = "<group>"; };
+		0A1000000000000000000068 /* AuthLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthLayout.swift; sourceTree = "<group>"; };
+		0A1000000000000000000069 /* NewPasswordFields.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewPasswordFields.swift; sourceTree = "<group>"; };
+		0A100000000000000000006A /* SignUpView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignUpView.swift; sourceTree = "<group>"; };
+		0A100000000000000000006B /* VerifyEmailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerifyEmailView.swift; sourceTree = "<group>"; };
+		0A100000000000000000006C /* ForgotPasswordView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForgotPasswordView.swift; sourceTree = "<group>"; };
+		0A100000000000000000006D /* NewPasswordView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewPasswordView.swift; sourceTree = "<group>"; };
+		0A100000000000000000006E /* PasswordStrengthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasswordStrengthTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -145,6 +172,7 @@
 				0A3000000000000000000015 /* Features */,
 				0A3000000000000000000016 /* Utilities */,
 				0A1000000000000000000013 /* Assets.xcassets */,
+				0A1000000000000000000061 /* Info.plist */,
 			);
 			path = Kolbin;
 			sourceTree = "<group>";
@@ -155,6 +183,7 @@
 				0A1000000000000000000020 /* KolbinTests.swift */,
 				0A100000000000000000005F /* EmailValidationTests.swift */,
 				0A1000000000000000000060 /* AccountErrorTests.swift */,
+				0A100000000000000000006E /* PasswordStrengthTests.swift */,
 			);
 			path = KolbinTests;
 			sourceTree = "<group>";
@@ -196,6 +225,10 @@
 				0A100000000000000000004C /* Badge.swift */,
 				0A100000000000000000004D /* AppLogo.swift */,
 				0A100000000000000000004E /* ComponentCatalog.swift */,
+				0A1000000000000000000063 /* IconBadge.swift */,
+				0A1000000000000000000064 /* CodeField.swift */,
+				0A1000000000000000000065 /* CheckboxToggleStyle.swift */,
+				0A1000000000000000000066 /* FormErrorText.swift */,
 			);
 			path = DesignSystem;
 			sourceTree = "<group>";
@@ -234,6 +267,7 @@
 			isa = PBXGroup;
 			children = (
 				0A100000000000000000005B /* EmailValidation.swift */,
+				0A1000000000000000000062 /* PasswordStrength.swift */,
 			);
 			path = Utilities;
 			sourceTree = "<group>";
@@ -245,6 +279,13 @@
 				0A100000000000000000005C /* WelcomeView.swift */,
 				0A100000000000000000005D /* WelcomeIllustration.swift */,
 				0A100000000000000000005E /* SignInView.swift */,
+				0A1000000000000000000067 /* AuthRoute.swift */,
+				0A1000000000000000000068 /* AuthLayout.swift */,
+				0A1000000000000000000069 /* NewPasswordFields.swift */,
+				0A100000000000000000006A /* SignUpView.swift */,
+				0A100000000000000000006B /* VerifyEmailView.swift */,
+				0A100000000000000000006C /* ForgotPasswordView.swift */,
+				0A100000000000000000006D /* NewPasswordView.swift */,
 			);
 			path = Auth;
 			sourceTree = "<group>";
@@ -433,6 +474,18 @@
 				0A200000000000000000005C /* WelcomeView.swift in Sources */,
 				0A200000000000000000005D /* WelcomeIllustration.swift in Sources */,
 				0A200000000000000000005E /* SignInView.swift in Sources */,
+				0A2000000000000000000062 /* PasswordStrength.swift in Sources */,
+				0A2000000000000000000063 /* IconBadge.swift in Sources */,
+				0A2000000000000000000064 /* CodeField.swift in Sources */,
+				0A2000000000000000000065 /* CheckboxToggleStyle.swift in Sources */,
+				0A2000000000000000000066 /* FormErrorText.swift in Sources */,
+				0A2000000000000000000067 /* AuthRoute.swift in Sources */,
+				0A2000000000000000000068 /* AuthLayout.swift in Sources */,
+				0A2000000000000000000069 /* NewPasswordFields.swift in Sources */,
+				0A200000000000000000006A /* SignUpView.swift in Sources */,
+				0A200000000000000000006B /* VerifyEmailView.swift in Sources */,
+				0A200000000000000000006C /* ForgotPasswordView.swift in Sources */,
+				0A200000000000000000006D /* NewPasswordView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -443,6 +496,7 @@
 				0A2000000000000000000020 /* KolbinTests.swift in Sources */,
 				0A200000000000000000005F /* EmailValidationTests.swift in Sources */,
 				0A2000000000000000000060 /* AccountErrorTests.swift in Sources */,
+				0A200000000000000000006E /* PasswordStrengthTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -586,6 +640,7 @@
 				DEVELOPMENT_TEAM = N5Y9U5869Z;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Kolbin/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -595,7 +650,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = test.Kolbin;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.kol8isek.portfolio;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -613,6 +668,7 @@
 				DEVELOPMENT_TEAM = N5Y9U5869Z;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Kolbin/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -622,7 +678,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = test.Kolbin;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.kol8isek.portfolio;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -640,7 +696,7 @@
 				DEVELOPMENT_TEAM = N5Y9U5869Z;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = test.KolbinTests;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.kol8isek.portfolio.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
@@ -659,7 +715,7 @@
 				DEVELOPMENT_TEAM = N5Y9U5869Z;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = test.KolbinTests;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.kol8isek.portfolio.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;

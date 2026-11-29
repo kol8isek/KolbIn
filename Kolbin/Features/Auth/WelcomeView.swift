@@ -2,11 +2,15 @@ import SwiftUI
 
 // Obrazovka Úvod: první, co vidí nepřihlášený uživatel.
 // Nahoře je ilustrace na modrém pozadí, dole panel s textem a tlačítky.
-// NavigationStack umožní z Úvodu otevřít Přihlášení (a dočasně Registraci)
+// NavigationStack umožní z Úvodu otevřít Registraci, Přihlášení a další obrazovky účtu
 // se systémovým tlačítkem Zpět.
 struct WelcomeView: View {
+    // Seznam otevřených obrazovek nad Úvodem. Obrazovky ho dostávají (@Binding),
+    // aby mohly otevřít další obrazovku, nebo se vrátit.
+    @State private var path: [AuthRoute] = []
+
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             VStack(spacing: 0) {
                 WelcomeIllustration()
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -28,6 +32,27 @@ struct WelcomeView: View {
             // aby bylo vidět i na tmavě modrém pozadí ve světlém režimu.
             .toolbar(.hidden, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
+            // Ke každé položce seznamu path patří obrazovka, která se otevře.
+            .navigationDestination(for: AuthRoute.self) { route in
+                destination(for: route)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func destination(for route: AuthRoute) -> some View {
+        switch route {
+        case .signIn:
+            SignInView(path: $path)
+        case .signUp:
+            SignUpView(path: $path)
+        case .verifyEmail(let email):
+            VerifyEmailView(email: email, path: $path)
+        case .forgotPassword(let email):
+            ForgotPasswordView(email: email, path: $path)
+        case .document(let title):
+            // Podmínky používání a zásady ochrany soukromí vzniknou před vydáním.
+            AuthComingSoonView(title: title, systemImage: "doc.text", step: "8")
         }
     }
 
@@ -47,14 +72,14 @@ struct WelcomeView: View {
                 .foregroundStyle(Color(.textSecondary))
                 .padding(.bottom, 28)
 
-            // NavigationLink vypadá jako tlačítko díky stylu z design systému.
-            NavigationLink("Vytvořit účet") {
-                AuthComingSoonView(title: "Registrace", systemImage: "person.badge.plus")
+            // Přidáním do seznamu path se otevře další obrazovka.
+            Button("Vytvořit účet") {
+                path.append(.signUp)
             }
             .buttonStyle(AppButtonStyle(.primary))
 
-            NavigationLink("Už mám účet – přihlásit se") {
-                SignInView()
+            Button("Už mám účet – přihlásit se") {
+                path.append(.signIn)
             }
             .buttonStyle(AppButtonStyle(.quiet))
             .padding(.top, 8)

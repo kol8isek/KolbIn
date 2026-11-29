@@ -13,15 +13,7 @@ struct OfflineView: View {
             Spacer()
 
             VStack(spacing: 24) {
-                // Ikona v tmavě modrém kolečku se světlým lemem, jako ve Figmě u zabezpečení.
-                Image(systemName: "wifi.slash")
-                    .iconFont(size: 34, weight: .semibold)
-                    .foregroundStyle(Color(.textOnBrand))
-                    .frame(width: 92, height: 92)
-                    .background(Color(.bgBrand), in: Circle())
-                    .padding(20)
-                    .background(Color(.bgBrandSoft), in: Circle())
-                    .accessibilityHidden(true)
+                IconBadge(systemImage: "wifi.slash")
 
                 VStack(spacing: 12) {
                     Text("Nejste připojeni k internetu")

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyLists/1.0.dtd">
+<!--
+  Doplňující údaje do Info.plist. Ostatní údaje (název, verze, orientace…) Xcode
+  vygeneruje sám z nastavení projektu a s tímto souborem je spojí.
+  CFBundleURLTypes: vlastní adresa io.github.kol8isek.portfolio://…, kterou se odkaz
+  pro obnovu hesla z e-mailu vrátí do aplikace.
+-->
+<plist version="1.0">
+<dict>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>io.github.kol8isek.portfolio</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>io.github.kol8isek.portfolio</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

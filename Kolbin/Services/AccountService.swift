@@ -14,14 +14,22 @@ import Supabase
 @Observable
 final class AccountService {
     enum State {
-        case checking    // po spuštění se zjišťuje, jestli je někdo přihlášený
-        case signedOut   // nikdo není přihlášený
-        case signedIn    // uživatel je přihlášený
-        case offline     // přihlášení vypršelo a bez internetu ho nejde obnovit
+        case checking            // po spuštění se zjišťuje, jestli je někdo přihlášený
+        case signedOut           // nikdo není přihlášený
+        case signedIn            // uživatel je přihlášený
+        case offline             // přihlášení vypršelo a bez internetu ho nejde obnovit
+        case settingNewPassword  // uživatel přišel z odkazu pro obnovu hesla a zadává nové
     }
 
     // private(set): stav čte kdokoli, ale měnit ho smí jen služba sama.
     private(set) var state: State = .checking
+
+    // Chyba z odkazu v e-mailu (např. odkaz vypršel). Kořenová obrazovka ji ukáže v okně.
+    var linkErrorMessage: String?
+
+    // Zda uživatel právě obnovuje heslo. Odkaz z e-mailu uživatele přihlásí
+    // (knihovna ohlásí signedIn), ale místo záložek má nejdřív zadat nové heslo.
+    private var isResettingPassword = false
 
     // Poslouchá změny přihlášení po celou dobu běhu aplikace.
     // Volá se jednou z kořenové obrazovky (.task), cyklus nikdy neskončí.
@@ -33,8 +41,11 @@ final class AccountService {
                 // První událost po spuštění: uložené přihlášení z Keychain, nebo žádné.
                 await handleStoredSession(session)
             case .signedIn, .tokenRefreshed, .userUpdated:
-                state = .signedIn
+                state = isResettingPassword ? .settingNewPassword : .signedIn
+            case .passwordRecovery:
+                state = .settingNewPassword
             case .signedOut, .userDeleted:
+                isResettingPassword = false
                 state = .signedOut
             default:
                 break
@@ -47,6 +58,8 @@ final class AccountService {
         await refreshExpiredSession()
     }
 
+    // MARK: - Přihlášení a registrace
+
     // Přihlásí uživatele e-mailem a heslem. Když se to povede, knihovna ohlásí událost
     // signedIn a stav se v start() přepne sám. Když ne, vyhodí AccountError s českou hláškou.
     func signIn(email: String, password: String) async throws {
@@ -57,6 +70,81 @@ final class AccountService {
         }
     }
 
+    // Založí nový účet. Server pošle na e-mail šestimístný kód, kterým se účet ověří
+    // (verifySignUp). Do té doby uživatel přihlášený není.
+    func signUp(email: String, password: String) async throws {
+        let response: AuthResponse
+        do {
+            response = try await supabase.auth.signUp(email: email, password: password)
+        } catch {
+            throw AccountError(error)
+        }
+        // Když účet s tímto e-mailem už existuje a je ověřený, server z bezpečnostních
+        // důvodů chybu nevrátí – pošle jen uživatele bez přihlašovacích metod (identities).
+        // Kód by v tom případě nepřišel, proto to aplikace pozná a řekne to uživateli.
+        if response.user.identities?.isEmpty == true {
+            throw AccountError.emailAlreadyRegistered
+        }
+    }
+
+    // Ověří e-mail šestimístným kódem. Když kód sedí, server uživatele rovnou přihlásí
+    // (knihovna ohlásí signedIn a aplikace se přepne na záložky).
+    func verifySignUp(email: String, code: String) async throws {
+        do {
+            try await supabase.auth.verifyOTP(email: email, token: code, type: .signup)
+        } catch {
+            throw AccountError(error)
+        }
+    }
+
+    // Pošle ověřovací kód znovu (tlačítko „Poslat znovu“).
+    func resendSignUpCode(email: String) async throws {
+        do {
+            try await supabase.auth.resend(email: email, type: .signup)
+        } catch {
+            throw AccountError(error)
+        }
+    }
+
+    // MARK: - Obnova hesla
+
+    // Pošle e-mail s odkazem pro nastavení nového hesla. Server odpoví stejně, i když
+    // účet s tímto e-mailem neexistuje – nikdo tak nezjistí, kdo má v aplikaci účet.
+    func sendPasswordReset(email: String) async throws {
+        do {
+            try await supabase.auth.resetPasswordForEmail(email, redirectTo: SupabaseConfig.passwordResetURL)
+        } catch {
+            throw AccountError(error)
+        }
+    }
+
+    // Zpracuje adresu, kterou iOS otevřelo v aplikaci (odkaz pro obnovu hesla z e-mailu).
+    // Z adresy se získá přihlášení a aplikace ukáže obrazovku pro nové heslo.
+    func handleOpenURL(_ url: URL) async {
+        guard url.host == SupabaseConfig.passwordResetURL.host else { return }
+        isResettingPassword = true
+        do {
+            try await supabase.auth.session(from: url)
+            state = .settingNewPassword
+        } catch {
+            isResettingPassword = false
+            linkErrorMessage = AccountError.linkExpired.localizedDescription
+        }
+    }
+
+    // Uloží nové heslo. Potom už je uživatel normálně přihlášený a vidí záložky.
+    func setNewPassword(_ password: String) async throws {
+        do {
+            try await supabase.auth.update(user: UserAttributes(password: password))
+        } catch {
+            throw AccountError(error)
+        }
+        isResettingPassword = false
+        state = .signedIn
+    }
+
+    // MARK: - Odhlášení
+
     // Odhlásí uživatele. Knihovna nejdřív smaže přihlášení uložené v telefonu a ohlásí
     // odhlášení (stav se tím přepne na signedOut), teprve potom to oznámí serveru.
     // Chyba tedy nastane jen bez internetu a znamená, že se to server nedozví hned –
@@ -64,6 +152,8 @@ final class AccountService {
     func signOut() async {
         try? await supabase.auth.signOut()
     }
+
+    // MARK: - Uložené přihlášení
 
     // Rozhodne podle přihlášení uloženého v telefonu.
     private func handleStoredSession(_ session: Session?) async {
@@ -98,11 +188,18 @@ final class AccountService {
 // LocalizedError znamená, že hlášku vrací errorDescription, takže ji obrazovka
 // zobrazí přes error.localizedDescription a nemusí znát chyby knihovny Supabase.
 enum AccountError: LocalizedError {
-    case wrongCredentials   // špatný e-mail nebo heslo
-    case emailNotConfirmed  // e-mail ještě nebyl ověřený kódem
-    case tooManyAttempts    // server dočasně odmítá další pokusy
-    case offline            // chyba sítě
-    case unknown            // cokoli jiného
+    case wrongCredentials        // špatný e-mail nebo heslo
+    case emailNotConfirmed       // e-mail ještě nebyl ověřený kódem
+    case emailAlreadyRegistered  // účet s tímto e-mailem už existuje
+    case weakPassword            // heslo nesplňuje pravidla serveru
+    case samePassword            // nové heslo je stejné jako staré
+    case invalidCode             // ověřovací kód je špatný nebo vypršel
+    case linkExpired             // odkaz z e-mailu už neplatí
+    case emailNotAllowed         // na tuto adresu server teď nesmí poslat e-mail
+    case tooManyEmails           // e-mailů bylo odesláno moc, je potřeba počkat
+    case tooManyAttempts         // server dočasně odmítá další pokusy
+    case offline                 // chyba sítě
+    case unknown                 // cokoli jiného
 
     // Převede chybu z knihovny (nebo ze sítě) na chybu účtu.
     init(_ error: Error) {
@@ -118,6 +215,13 @@ enum AccountError: LocalizedError {
         switch authError.errorCode {
         case .invalidCredentials: self = .wrongCredentials
         case .emailNotConfirmed: self = .emailNotConfirmed
+        case .emailExists, .userAlreadyExists: self = .emailAlreadyRegistered
+        case .weakPassword: self = .weakPassword
+        case .samePassword: self = .samePassword
+        case .otpExpired: self = .invalidCode
+        case .flowStateNotFound, .flowStateExpired, .badCodeVerifier: self = .linkExpired
+        case .emailAddressNotAuthorized: self = .emailNotAllowed
+        case .overEmailSendRateLimit: self = .tooManyEmails
         case .overRequestRateLimit: self = .tooManyAttempts
         default: self = .unknown
         }
@@ -127,9 +231,16 @@ enum AccountError: LocalizedError {
         switch self {
         case .wrongCredentials: return "Nesprávný e-mail nebo heslo."
         case .emailNotConfirmed: return "E-mail ještě není ověřený. Ověřte ho kódem, který vám přišel e-mailem."
+        case .emailAlreadyRegistered: return "Účet s tímto e-mailem už existuje. Přihlaste se."
+        case .weakPassword: return "Heslo je příliš slabé. Použijte aspoň 8 znaků, číslo, velké a malé písmeno."
+        case .samePassword: return "Nové heslo musí být jiné než to dosavadní."
+        case .invalidCode: return "Kód není správný nebo už vypršel. Zkontrolujte ho, nebo si nechte poslat nový."
+        case .linkExpired: return "Odkaz už neplatí. Požádejte o nový a otevřete ho v tomto iPhonu."
+        case .emailNotAllowed: return "Na tuto adresu teď nejde poslat e-mail."
+        case .tooManyEmails: return "E-mailů jsme poslali příliš mnoho. Zkuste to prosím později."
         case .tooManyAttempts: return "Příliš mnoho pokusů. Zkuste to za chvíli znovu."
         case .offline: return "Nejste připojeni k internetu. Připojte se a zkuste to znovu."
-        case .unknown: return "Přihlášení se nepovedlo. Zkuste to prosím znovu."
+        case .unknown: return "Něco se nepovedlo. Zkuste to prosím znovu."
         }
     }
 }
