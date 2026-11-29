@@ -197,11 +197,11 @@ struct ComponentCatalog: View {
                 AssetRow(ticker: "NVDA", name: "NVIDIA", detail: "8 ks · Trading 212",
                          value: pricesChanged ? 29_105 : 28_416, currencyCode: "CZK",
                          change: Decimal(string: pricesChanged ? "0.057" : "0.032"))
-                rowDivider(leading: 72)
+                RowDivider(leading: 72)
                 AssetRow(ticker: "ČEZ", name: "ČEZ", detail: "40 ks · XTB",
                          value: pricesChanged ? 39_412 : 39_880, currencyCode: "CZK",
                          change: Decimal(string: pricesChanged ? "-0.023" : "-0.011"))
-                rowDivider(leading: 72)
+                RowDivider(leading: 72)
                 AssetRow(ticker: "BTC", name: "Bitcoin", detail: "0,042 BTC · Coinbase",
                          value: pricesChanged ? 107_830 : 105_960, currencyCode: "CZK",
                          change: Decimal(string: pricesChanged ? "0.018" : "0"))
@@ -237,10 +237,10 @@ struct ComponentCatalog: View {
             SectionHeader(title: "Řádek nastavení a přepínač")
             Card(padding: 0, spacing: 0) {
                 SettingsRow(icon: "key", title: "Zdroje dat", accessory: .chevron(value: "Vše aktivní"))
-                rowDivider(leading: 62)
+                RowDivider(leading: 62)
                 SettingsRow(icon: "faceid", title: "Face ID", subtitle: "Odemknutí jedním pohledem",
                             accessory: .toggle($faceID))
-                rowDivider(leading: 68)
+                RowDivider(leading: 68)
                 SettingsRow(icon: "lock", title: "PIN kód", subtitle: "6 číslic jako záloha",
                             accessory: .badge("Povinné", .neutral))
             }
@@ -258,14 +258,6 @@ struct ComponentCatalog: View {
                 AppLogo(size: 40)
             }
         }
-    }
-
-    // Tenká čára mezi řádky v kartě. Začíná až za kolečkem nebo dlaždicí, jako ve Figmě.
-    private func rowDivider(leading: CGFloat) -> some View {
-        Rectangle()
-            .fill(Color(.borderSubtle))
-            .frame(height: 1)
-            .padding(.leading, leading)
     }
 }
 

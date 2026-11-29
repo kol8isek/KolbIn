@@ -5,6 +5,7 @@
   vygeneruje sám z nastavení projektu a s tímto souborem je spojí.
   CFBundleURLTypes: vlastní adresa io.github.kol8isek.portfolio://…, kterou se odkaz
   pro obnovu hesla z e-mailu vrátí do aplikace.
+  NSFaceIDUsageDescription: text v systémovém dotazu, jestli aplikace smí používat Face ID.
 -->
 <plist version="1.0">
 <dict>
@@ -19,5 +20,7 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Face ID odemyká aplikaci, aby se k vašim investicím nedostal nikdo jiný.</string>
 </dict>
 </plist>

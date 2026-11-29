@@ -39,4 +39,5 @@ struct ComingSoonView: View {
 #Preview {
     MainTabView()
         .environment(AccountService())
+        .environment(AppLockService())
 }

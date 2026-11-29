@@ -77,3 +77,17 @@ struct SettingsRow: View {
         }
     }
 }
+
+// Tenká čára mezi řádky v kartě. Začíná až za ikonou, aby ikony zůstaly vizuálně spojené.
+//
+//     RowDivider(leading: 68)   // za řádkem s podtitulkem (větší dlaždice)
+struct RowDivider: View {
+    var leading: CGFloat = 68
+
+    var body: some View {
+        Rectangle()
+            .fill(Color(.borderSubtle))
+            .frame(height: 1)
+            .padding(.leading, leading)
+    }
+}

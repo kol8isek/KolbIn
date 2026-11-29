@@ -57,6 +57,16 @@
 		0A200000000000000000006C /* ForgotPasswordView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000006C /* ForgotPasswordView.swift */; };
 		0A200000000000000000006D /* NewPasswordView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000006D /* NewPasswordView.swift */; };
 		0A200000000000000000006E /* PasswordStrengthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000006E /* PasswordStrengthTests.swift */; };
+		0A200000000000000000006F /* Keychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000006F /* Keychain.swift */; };
+		0A2000000000000000000070 /* PINRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000070 /* PINRecord.swift */; };
+		0A2000000000000000000071 /* AppLockService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000071 /* AppLockService.swift */; };
+		0A2000000000000000000072 /* BrandBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000072 /* BrandBackground.swift */; };
+		0A2000000000000000000073 /* PINPad.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000073 /* PINPad.swift */; };
+		0A2000000000000000000074 /* StepProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000074 /* StepProgress.swift */; };
+		0A2000000000000000000075 /* SecuritySetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000075 /* SecuritySetupView.swift */; };
+		0A2000000000000000000076 /* CreatePINView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000076 /* CreatePINView.swift */; };
+		0A2000000000000000000077 /* UnlockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000077 /* UnlockView.swift */; };
+		0A2000000000000000000078 /* AppLockTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000078 /* AppLockTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -122,6 +132,16 @@
 		0A100000000000000000006C /* ForgotPasswordView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForgotPasswordView.swift; sourceTree = "<group>"; };
 		0A100000000000000000006D /* NewPasswordView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewPasswordView.swift; sourceTree = "<group>"; };
 		0A100000000000000000006E /* PasswordStrengthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasswordStrengthTests.swift; sourceTree = "<group>"; };
+		0A100000000000000000006F /* Keychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keychain.swift; sourceTree = "<group>"; };
+		0A1000000000000000000070 /* PINRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PINRecord.swift; sourceTree = "<group>"; };
+		0A1000000000000000000071 /* AppLockService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLockService.swift; sourceTree = "<group>"; };
+		0A1000000000000000000072 /* BrandBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrandBackground.swift; sourceTree = "<group>"; };
+		0A1000000000000000000073 /* PINPad.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PINPad.swift; sourceTree = "<group>"; };
+		0A1000000000000000000074 /* StepProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepProgress.swift; sourceTree = "<group>"; };
+		0A1000000000000000000075 /* SecuritySetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecuritySetupView.swift; sourceTree = "<group>"; };
+		0A1000000000000000000076 /* CreatePINView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreatePINView.swift; sourceTree = "<group>"; };
+		0A1000000000000000000077 /* UnlockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnlockView.swift; sourceTree = "<group>"; };
+		0A1000000000000000000078 /* AppLockTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLockTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -184,6 +204,7 @@
 				0A100000000000000000005F /* EmailValidationTests.swift */,
 				0A1000000000000000000060 /* AccountErrorTests.swift */,
 				0A100000000000000000006E /* PasswordStrengthTests.swift */,
+				0A1000000000000000000078 /* AppLockTests.swift */,
 			);
 			path = KolbinTests;
 			sourceTree = "<group>";
@@ -229,6 +250,9 @@
 				0A1000000000000000000064 /* CodeField.swift */,
 				0A1000000000000000000065 /* CheckboxToggleStyle.swift */,
 				0A1000000000000000000066 /* FormErrorText.swift */,
+				0A1000000000000000000072 /* BrandBackground.swift */,
+				0A1000000000000000000073 /* PINPad.swift */,
+				0A1000000000000000000074 /* StepProgress.swift */,
 			);
 			path = DesignSystem;
 			sourceTree = "<group>";
@@ -245,6 +269,7 @@
 			children = (
 				0A1000000000000000000012 /* Supabase.swift */,
 				0A1000000000000000000051 /* AccountService.swift */,
+				0A1000000000000000000071 /* AppLockService.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -268,6 +293,8 @@
 			children = (
 				0A100000000000000000005B /* EmailValidation.swift */,
 				0A1000000000000000000062 /* PasswordStrength.swift */,
+				0A100000000000000000006F /* Keychain.swift */,
+				0A1000000000000000000070 /* PINRecord.swift */,
 			);
 			path = Utilities;
 			sourceTree = "<group>";
@@ -286,6 +313,9 @@
 				0A100000000000000000006B /* VerifyEmailView.swift */,
 				0A100000000000000000006C /* ForgotPasswordView.swift */,
 				0A100000000000000000006D /* NewPasswordView.swift */,
+				0A1000000000000000000075 /* SecuritySetupView.swift */,
+				0A1000000000000000000076 /* CreatePINView.swift */,
+				0A1000000000000000000077 /* UnlockView.swift */,
 			);
 			path = Auth;
 			sourceTree = "<group>";
@@ -486,6 +516,15 @@
 				0A200000000000000000006B /* VerifyEmailView.swift in Sources */,
 				0A200000000000000000006C /* ForgotPasswordView.swift in Sources */,
 				0A200000000000000000006D /* NewPasswordView.swift in Sources */,
+				0A200000000000000000006F /* Keychain.swift in Sources */,
+				0A2000000000000000000070 /* PINRecord.swift in Sources */,
+				0A2000000000000000000071 /* AppLockService.swift in Sources */,
+				0A2000000000000000000072 /* BrandBackground.swift in Sources */,
+				0A2000000000000000000073 /* PINPad.swift in Sources */,
+				0A2000000000000000000074 /* StepProgress.swift in Sources */,
+				0A2000000000000000000075 /* SecuritySetupView.swift in Sources */,
+				0A2000000000000000000076 /* CreatePINView.swift in Sources */,
+				0A2000000000000000000077 /* UnlockView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -497,6 +536,7 @@
 				0A200000000000000000005F /* EmailValidationTests.swift in Sources */,
 				0A2000000000000000000060 /* AccountErrorTests.swift in Sources */,
 				0A200000000000000000006E /* PasswordStrengthTests.swift in Sources */,
+				0A2000000000000000000078 /* AppLockTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

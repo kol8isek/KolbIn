@@ -1,7 +1,8 @@
 import SwiftUI
 
 // Záložka Více. Zatím prázdná, obrazovka vznikne v kroku 7.1.
-// Tlačítko Odhlásit se je tu dočasně, v kroku 7.1 se přesune do obrazovky Více.
+// Řádek Zabezpečení a tlačítko Odhlásit se jsou tu dočasně, v kroku 7.1 se přesunou
+// do obrazovky Více.
 struct MoreView: View {
     @Environment(AccountService.self) private var account
 
@@ -9,6 +10,15 @@ struct MoreView: View {
         NavigationStack {
             VStack(spacing: 24) {
                 ComingSoonView(title: "Více", systemImage: "square.grid.2x2", step: "7.1")
+
+                Card(padding: 0, spacing: 0) {
+                    NavigationLink {
+                        SecuritySetupView(isOnboarding: false)
+                    } label: {
+                        SettingsRow(icon: "lock.shield", title: "Zabezpečení")
+                    }
+                    .buttonStyle(PressableButtonStyle())
+                }
 
                 Button("Odhlásit se", role: .destructive) {
                     Task {
