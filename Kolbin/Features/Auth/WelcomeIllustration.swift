@@ -1,59 +1,134 @@
 import SwiftUI
 
-// Horní část obrazovky Úvod: logo s názvem, ukázková karta s hodnotou portfolia,
-// řádek s akcií a štítek o ochraně dat. Čísla jsou jen ilustrace, ne data uživatele,
-// proto je VoiceOver nečte.
-struct WelcomeIllustration: View {
+// Ilustrace na stránkách Úvodu. Každá stránka má stejné rozložení: velkou ukázkovou
+// kartu, menší kartu přes její pravý dolní roh a štítek na modrém pozadí.
+// Čísla v kartách jsou jen ilustrace, ne data uživatele, proto je VoiceOver nečte.
+struct WelcomeIllustrationLayout<MainCard: View, FloatingCard: View>: View {
+    // Je stránka právě vidět? Prvky se pak postupně objeví (viz welcomeEntrance).
+    let isActive: Bool
+    // Text a ikona štítku pod kartami.
+    let label: String
+    let systemImage: String
+    @ViewBuilder let mainCard: MainCard
+    @ViewBuilder let floatingCard: FloatingCard
+
     var body: some View {
         // ViewThatFits vybere první variantu, která se vejde. Na menším displeji
-        // nebo při velkém písmu se ilustrace vynechá a zůstane jen logo a štítek.
+        // nebo při velkém písmu se karty vynechají a zůstane jen štítek.
         ViewThatFits(in: .vertical) {
             fullLayout
-            compactLayout
+            labelView
+                .padding(.horizontal, 24)
         }
-        .padding(.top, 8)
     }
 
     private var fullLayout: some View {
         VStack(alignment: .leading, spacing: 0) {
-            header
-                .padding(.horizontal, 24)
-                .padding(.bottom, 26)
-
-            totalValueCard
+            mainCard
+                .welcomeEntrance(isActive)
                 .padding(.leading, 32)
                 .padding(.trailing, 88)
-                // Karta s akcií přesahuje přes pravý dolní roh velké karty.
+                // Menší karta přesahuje přes pravý dolní roh velké karty.
                 .overlay(alignment: .bottomTrailing) {
-                    holdingCard
+                    floatingCard
+                        .welcomeEntrance(isActive, delay: 0.12)
                         .padding(.trailing, 19)
                         .offset(y: 50)
                 }
                 .accessibilityHidden(true)
+                // Karty jsou jen obrázek: klepnutí projde k přepínání stránek.
+                .allowsHitTesting(false)
                 .padding(.bottom, 84)
 
-            privacyBadge
+            labelView
+                .welcomeEntrance(isActive, delay: 0.24)
                 .padding(.horizontal, 32)
         }
+        // Ilustrace má jen svou přirozenou výšku. Jinak by volné místo na stránce
+        // dostal pružný prvek (třeba přepínač období) a natáhl by se.
+        .fixedSize(horizontal: false, vertical: true)
     }
 
-    private var compactLayout: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            header
-            privacyBadge
-        }
-        .padding(.horizontal, 24)
+    // Štítek s ikonou na modrém pozadí.
+    private var labelView: some View {
+        Label(label, systemImage: systemImage)
+            .textStyle(.descriptionBold)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(.white.opacity(0.1), in: Capsule())
+            .overlay {
+                Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 1)
+            }
     }
+}
 
-    // Logo a název aplikace.
-    private var header: some View {
-        HStack(spacing: 12) {
-            AppLogo(size: 34)
-            Text(AppInfo.name)
-                .textStyle(.heading2)
-                .foregroundStyle(.white)
+// Menší plovoucí karta s řádkem: logo, název, popis a štítek se změnou.
+struct WelcomeRowCard: View {
+    let ticker: String
+    let title: String
+    let detail: String
+    let change: Decimal   // podíl: 0,024 znamená 2,4 %
+
+    var body: some View {
+        HStack(spacing: 10) {
+            AssetLogo(ticker: ticker)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title)
+                    .textStyle(.textBold)
+                    .foregroundStyle(Color(.textPrimary))
+                Text(detail)
+                    .textStyle(.descriptionRegular)
+                    .foregroundStyle(Color(.textSecondary))
+            }
+            Badge(change.formatted(.percent.precision(.fractionLength(1)).sign(strategy: .always())),
+                  kind: .positive)
+                .padding(.leading, 8)
         }
-        .accessibilityElement(children: .combine)
+        .lineLimit(1)
+        .padding(12)
+        .background(Color(.bgSurface), in: RoundedRectangle(cornerRadius: 22))
+        .floatingShadow()
+    }
+}
+
+// Vstup prvku ilustrace: když se stránka ukáže, prvek se plynule objeví z 95 % velikosti
+// a kousek níž (nikdy ne z nuly, to působí trhaně). delay zajistí, že prvky naskočí
+// postupně. Při zapnutém Omezit pohyb se prvek jen prolne, bez posunu a zvětšení.
+private struct WelcomeEntrance: ViewModifier {
+    let isActive: Bool
+    let delay: Double
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let isMoving = !isActive && !reduceMotion
+        content
+            .opacity(isActive ? 1 : 0)
+            .scaleEffect(isMoving ? 0.95 : 1)
+            .offset(y: isMoving ? 12 : 0)
+            // ease-out: rychlý začátek a měkké dobrzdění, působí svižně.
+            .animation(.easeOut(duration: 0.35).delay(isActive ? delay : 0), value: isActive)
+    }
+}
+
+extension View {
+    func welcomeEntrance(_ isActive: Bool, delay: Double = 0) -> some View {
+        modifier(WelcomeEntrance(isActive: isActive, delay: delay))
+    }
+}
+
+// MARK: - 1. stránka: všechny investice na jednom místě
+
+struct WelcomePortfolioIllustration: View {
+    let isActive: Bool
+
+    var body: some View {
+        WelcomeIllustrationLayout(isActive: isActive, label: "Vaše data vidíte jen vy", systemImage: "lock") {
+            totalValueCard
+        } floatingCard: {
+            // Decimal(24) / 1000 = přesně 0,024 (Decimal se nevytváří z desetinného čísla Double).
+            WelcomeRowCard(ticker: "AAPL", title: "Apple", detail: "12 ks · XTB", change: Decimal(24) / 1000)
+        }
     }
 
     // Ukázková karta „Celková hodnota“ s grafem z teček.
@@ -71,7 +146,6 @@ struct WelcomeIllustration: View {
                 .minimumScaleFactor(0.7)
 
             HStack(spacing: 8) {
-                // Decimal(124) / 1000 = přesně 0,124 (Decimal se nevytváří z desetinného čísla Double).
                 Badge((Decimal(124) / 1000).formatted(.percent.precision(.fractionLength(1))),
                       kind: .positive, icon: "triangle.fill")
                 Text("za poslední rok")
@@ -82,41 +156,6 @@ struct WelcomeIllustration: View {
             DotBarChart()
                 .padding(.top, 10)
         }
-    }
-
-    // Ukázkový řádek s akcií.
-    private var holdingCard: some View {
-        HStack(spacing: 10) {
-            AssetLogo(ticker: "AAPL")
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Apple")
-                    .textStyle(.textBold)
-                    .foregroundStyle(Color(.textPrimary))
-                Text("12 ks · XTB")
-                    .textStyle(.descriptionRegular)
-                    .foregroundStyle(Color(.textSecondary))
-            }
-            Badge((Decimal(24) / 1000).formatted(.percent.precision(.fractionLength(1)).sign(strategy: .always())),
-                  kind: .positive)
-                .padding(.leading, 8)
-        }
-        .lineLimit(1)
-        .padding(12)
-        .background(Color(.bgSurface), in: RoundedRectangle(cornerRadius: 22))
-        .floatingShadow()
-    }
-
-    // Štítek se zámkem na modrém pozadí.
-    private var privacyBadge: some View {
-        Label("Vaše data vidíte jen vy", systemImage: "lock")
-            .textStyle(.descriptionBold)
-            .foregroundStyle(.white)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(.white.opacity(0.1), in: Capsule())
-            .overlay {
-                Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 1)
-            }
     }
 }
 
