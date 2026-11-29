@@ -27,6 +27,9 @@ final class AccountService {
     // Chyba z odkazu v e-mailu (např. odkaz vypršel). Kořenová obrazovka ji ukáže v okně.
     var linkErrorMessage: String?
 
+    // Účet byl právě smazaný. Kořenová obrazovka to potvrdí oknem na Úvodu.
+    var isShowingAccountDeleted = false
+
     // Zda uživatel právě obnovuje heslo. Odkaz z e-mailu uživatele přihlásí
     // (knihovna ohlásí signedIn), ale místo záložek má nejdřív zadat nové heslo.
     private var isResettingPassword = false
@@ -153,6 +156,25 @@ final class AccountService {
         try? await supabase.auth.signOut()
     }
 
+    // MARK: - Smazání účtu
+
+    // Smaže účet i se všemi daty. Aplikace to sama neumí (veřejný klíč to nedovolí),
+    // proto zavolá serverovou funkci delete-account, která účet smaže tajným klíčem.
+    // Knihovna k volání sama přidá přihlašovací token, podle něj funkce pozná, čí účet smazat.
+    func deleteAccount() async throws {
+        do {
+            try await supabase.functions.invoke("delete-account")
+        } catch is URLError {
+            throw AccountError.offline
+        } catch {
+            throw AccountError.accountNotDeleted
+        }
+        // Účet na serveru už není. Odhlášení smaže přihlášení uložené v telefonu
+        // a kořenová obrazovka po něm smaže i PIN a volby zámku.
+        isShowingAccountDeleted = true
+        await signOut()
+    }
+
     // MARK: - Uložené přihlášení
 
     // Rozhodne podle přihlášení uloženého v telefonu.
@@ -198,6 +220,7 @@ enum AccountError: LocalizedError {
     case emailNotAllowed         // na tuto adresu server teď nesmí poslat e-mail
     case tooManyEmails           // e-mailů bylo odesláno moc, je potřeba počkat
     case tooManyAttempts         // server dočasně odmítá další pokusy
+    case accountNotDeleted       // serverová funkce účet nesmazala
     case offline                 // chyba sítě
     case unknown                 // cokoli jiného
 
@@ -239,6 +262,7 @@ enum AccountError: LocalizedError {
         case .emailNotAllowed: return "Na tuto adresu teď nejde poslat e-mail."
         case .tooManyEmails: return "E-mailů jsme poslali příliš mnoho. Zkuste to prosím později."
         case .tooManyAttempts: return "Příliš mnoho pokusů. Zkuste to za chvíli znovu."
+        case .accountNotDeleted: return "Účet se nepodařilo smazat. Zkuste to prosím za chvíli znovu."
         case .offline: return "Nejste připojeni k internetu. Připojte se a zkuste to znovu."
         case .unknown: return "Něco se nepovedlo. Zkuste to prosím znovu."
         }

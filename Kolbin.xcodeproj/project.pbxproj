@@ -67,6 +67,7 @@
 		0A2000000000000000000076 /* CreatePINView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000076 /* CreatePINView.swift */; };
 		0A2000000000000000000077 /* UnlockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000077 /* UnlockView.swift */; };
 		0A2000000000000000000078 /* AppLockTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000078 /* AppLockTests.swift */; };
+		0A2000000000000000000079 /* DeleteAccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000079 /* DeleteAccountView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -142,6 +143,7 @@
 		0A1000000000000000000076 /* CreatePINView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreatePINView.swift; sourceTree = "<group>"; };
 		0A1000000000000000000077 /* UnlockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnlockView.swift; sourceTree = "<group>"; };
 		0A1000000000000000000078 /* AppLockTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLockTests.swift; sourceTree = "<group>"; };
+		0A1000000000000000000079 /* DeleteAccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeleteAccountView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -316,6 +318,7 @@
 				0A1000000000000000000075 /* SecuritySetupView.swift */,
 				0A1000000000000000000076 /* CreatePINView.swift */,
 				0A1000000000000000000077 /* UnlockView.swift */,
+				0A1000000000000000000079 /* DeleteAccountView.swift */,
 			);
 			path = Auth;
 			sourceTree = "<group>";
@@ -525,6 +528,7 @@
 				0A2000000000000000000075 /* SecuritySetupView.swift in Sources */,
 				0A2000000000000000000076 /* CreatePINView.swift in Sources */,
 				0A2000000000000000000077 /* UnlockView.swift in Sources */,
+				0A2000000000000000000079 /* DeleteAccountView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

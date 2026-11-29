@@ -129,6 +129,10 @@ struct ComponentCatalog: View {
                 Label("Přidat transakci", systemImage: "plus")
             }
             .buttonStyle(AppButtonStyle(.primary))
+            Button {} label: {
+                Label("Odhlásit se", systemImage: "rectangle.portrait.and.arrow.right")
+            }
+            .buttonStyle(AppButtonStyle(.destructive))
             Button("Zakázané tlačítko") {}
                 .buttonStyle(AppButtonStyle(.primary))
                 .disabled(true)

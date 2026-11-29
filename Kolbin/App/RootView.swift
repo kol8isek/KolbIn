@@ -58,6 +58,13 @@ struct RootView: View {
         } message: {
             Text(lock.signOutNotice ?? "")
         }
+        // Potvrzení po smazání účtu (ukáže se už na Úvodu).
+        // Bindable(account) dovolí oknu zapisovat do vlastnosti služby: zavřením se vynuluje.
+        .alert("Účet je smazaný", isPresented: Bindable(account).isShowingAccountDeleted) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Váš účet i všechna jeho data jsme smazali.")
+        }
         // .task spustí poslouchání změn přihlášení, jakmile se obrazovka objeví.
         .task {
             await account.start()

@@ -15,6 +15,7 @@ struct AppButtonStyle: ButtonStyle {
         case secondary  // Sekundární – vedlejší akce
         case quiet      // Tichý – jen text, např. „Už mám účet – přihlásit se“
         case white      // Bílý – na tmavě modré ploše značky
+        case destructive  // Červený text na bílé ploše, jako „Odhlásit se“ na obrazovce Více
     }
 
     let kind: Kind
@@ -50,6 +51,7 @@ struct AppButtonStyle: ButtonStyle {
         case .secondary: return Color(.buttonOnSecondary)
         case .quiet: return Color(.textBrand)
         case .white: return Color(.bgBrand)
+        case .destructive: return Color(.statusNegative)
         }
     }
 
@@ -59,6 +61,7 @@ struct AppButtonStyle: ButtonStyle {
         case .secondary: return Color(.buttonSecondary)
         case .quiet: return .clear
         case .white: return .white
+        case .destructive: return Color(.bgSurface)
         }
     }
 }

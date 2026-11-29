@@ -186,7 +186,7 @@ Každý krok končí aplikací, která jde spustit.
 - [x] 1.2 (27. 11. 2026) Registrace, ověření e-mailu šestimístným kódem, obnova hesla odkazem v e-mailu. Napiš mi, co nastavit v Supabase (šablony e-mailů, adresu pro návrat do aplikace). Bundle ID je `io.github.kol8isek.portfolio`, adresa pro návrat `io.github.kol8isek.portfolio://obnova-hesla`. E-maily posílá vlastní SMTP (Gmail s heslem aplikace, jen pro vývoj), šablony a postup nastavení jsou v `supabase/templates/`.
 - [ ] 1.3 Přihlášení přes Apple – až budu mít Apple Developer Program.
 - [x] 1.4 (29. 11. 2026) Nastavení zabezpečení, vytvoření PINu, odemknutí aplikace (Face ID přes LocalAuthentication, PIN jen jako hash v Keychain).
-- [ ] 1.5 Smazání účtu (serverová funkce `delete-account`).
+- [x] 1.5 (29. 11. 2026) Smazání účtu (serverová funkce `delete-account`).
 
 **2. Portfolia a transakce (funkce 2–5)**
 

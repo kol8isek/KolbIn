@@ -18,7 +18,8 @@ final class AccountErrorTests: XCTestCase {
     func testEveryErrorHasMessage() {
         let all: [AccountError] = [.wrongCredentials, .emailNotConfirmed, .emailAlreadyRegistered,
                                    .weakPassword, .samePassword, .invalidCode, .linkExpired,
-                                   .emailNotAllowed, .tooManyEmails, .tooManyAttempts, .offline, .unknown]
+                                   .emailNotAllowed, .tooManyEmails, .tooManyAttempts, .accountNotDeleted,
+                                   .offline, .unknown]
         for error in all {
             XCTAssertFalse(error.localizedDescription.isEmpty)
         }

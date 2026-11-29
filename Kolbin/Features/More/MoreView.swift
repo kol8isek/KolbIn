@@ -1,8 +1,8 @@
 import SwiftUI
 
 // Záložka Více. Zatím prázdná, obrazovka vznikne v kroku 7.1.
-// Řádek Zabezpečení a tlačítko Odhlásit se jsou tu dočasně, v kroku 7.1 se přesunou
-// do obrazovky Více.
+// Řádky Zabezpečení a Smazat účet a tlačítko Odhlásit se jsou tu dočasně, v kroku 7.1
+// se přesunou do obrazovky Více.
 struct MoreView: View {
     @Environment(AccountService.self) private var account
 
@@ -16,6 +16,13 @@ struct MoreView: View {
                         SecuritySetupView(isOnboarding: false)
                     } label: {
                         SettingsRow(icon: "lock.shield", title: "Zabezpečení")
+                    }
+                    .buttonStyle(PressableButtonStyle())
+                    RowDivider(leading: 62)
+                    NavigationLink {
+                        DeleteAccountView()
+                    } label: {
+                        SettingsRow(icon: "person.crop.circle.badge.xmark", title: "Smazat účet")
                     }
                     .buttonStyle(PressableButtonStyle())
                 }
