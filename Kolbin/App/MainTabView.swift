@@ -4,6 +4,10 @@ import SwiftUI
 // Ikony jsou ze SF Symbols podle Design/design-system.md. Systém je v liště
 // sám ukáže vyplněné a vybranou záložku obarví barvou aplikace (AccentColor).
 struct MainTabView: View {
+    // Služba pro účty patří přihlášenému uživateli: vznikne se záložkami a po odhlášení
+    // zanikne i s jeho daty. Do prostředí ji dostanou všechny záložky.
+    @State private var portfolioService = PortfolioService()
+
     var body: some View {
         TabView {
             OverviewView()
@@ -17,6 +21,7 @@ struct MainTabView: View {
             MoreView()
                 .tabItem { Label("Více", systemImage: "square.grid.2x2") }
         }
+        .environment(portfolioService)
     }
 }
 

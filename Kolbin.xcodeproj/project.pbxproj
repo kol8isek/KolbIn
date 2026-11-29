@@ -70,6 +70,18 @@
 		0A2000000000000000000079 /* DeleteAccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000079 /* DeleteAccountView.swift */; };
 		0A200000000000000000007A /* WelcomeChartIllustration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000007A /* WelcomeChartIllustration.swift */; };
 		0A200000000000000000007B /* WelcomeNewsIllustration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000007B /* WelcomeNewsIllustration.swift */; };
+		0A200000000000000000007C /* Broker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000007C /* Broker.swift */; };
+		0A200000000000000000007D /* Portfolio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000007D /* Portfolio.swift */; };
+		0A200000000000000000007E /* PortfolioService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000007E /* PortfolioService.swift */; };
+		0A200000000000000000007F /* LogoAbbreviation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000007F /* LogoAbbreviation.swift */; };
+		0A2000000000000000000080 /* CzechPlural.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000080 /* CzechPlural.swift */; };
+		0A2000000000000000000081 /* SampleData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000081 /* SampleData.swift */; };
+		0A2000000000000000000082 /* PickerField.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000082 /* PickerField.swift */; };
+		0A2000000000000000000083 /* PortfolioCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000083 /* PortfolioCard.swift */; };
+		0A2000000000000000000084 /* PortfolioDeleteConfirmation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000084 /* PortfolioDeleteConfirmation.swift */; };
+		0A2000000000000000000085 /* PortfolioFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000085 /* PortfolioFormView.swift */; };
+		0A2000000000000000000086 /* PortfolioDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000086 /* PortfolioDetailView.swift */; };
+		0A2000000000000000000087 /* PortfolioTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000087 /* PortfolioTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -148,6 +160,18 @@
 		0A1000000000000000000079 /* DeleteAccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeleteAccountView.swift; sourceTree = "<group>"; };
 		0A100000000000000000007A /* WelcomeChartIllustration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeChartIllustration.swift; sourceTree = "<group>"; };
 		0A100000000000000000007B /* WelcomeNewsIllustration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeNewsIllustration.swift; sourceTree = "<group>"; };
+		0A100000000000000000007C /* Broker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Broker.swift; sourceTree = "<group>"; };
+		0A100000000000000000007D /* Portfolio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Portfolio.swift; sourceTree = "<group>"; };
+		0A100000000000000000007E /* PortfolioService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioService.swift; sourceTree = "<group>"; };
+		0A100000000000000000007F /* LogoAbbreviation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogoAbbreviation.swift; sourceTree = "<group>"; };
+		0A1000000000000000000080 /* CzechPlural.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CzechPlural.swift; sourceTree = "<group>"; };
+		0A1000000000000000000081 /* SampleData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleData.swift; sourceTree = "<group>"; };
+		0A1000000000000000000082 /* PickerField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PickerField.swift; sourceTree = "<group>"; };
+		0A1000000000000000000083 /* PortfolioCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioCard.swift; sourceTree = "<group>"; };
+		0A1000000000000000000084 /* PortfolioDeleteConfirmation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioDeleteConfirmation.swift; sourceTree = "<group>"; };
+		0A1000000000000000000085 /* PortfolioFormView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioFormView.swift; sourceTree = "<group>"; };
+		0A1000000000000000000086 /* PortfolioDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioDetailView.swift; sourceTree = "<group>"; };
+		0A1000000000000000000087 /* PortfolioTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -211,6 +235,7 @@
 				0A1000000000000000000060 /* AccountErrorTests.swift */,
 				0A100000000000000000006E /* PasswordStrengthTests.swift */,
 				0A1000000000000000000078 /* AppLockTests.swift */,
+				0A1000000000000000000087 /* PortfolioTests.swift */,
 			);
 			path = KolbinTests;
 			sourceTree = "<group>";
@@ -259,6 +284,7 @@
 				0A1000000000000000000072 /* BrandBackground.swift */,
 				0A1000000000000000000073 /* PINPad.swift */,
 				0A1000000000000000000074 /* StepProgress.swift */,
+				0A1000000000000000000082 /* PickerField.swift */,
 			);
 			path = DesignSystem;
 			sourceTree = "<group>";
@@ -266,6 +292,8 @@
 		0A3000000000000000000013 /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				0A100000000000000000007C /* Broker.swift */,
+				0A100000000000000000007D /* Portfolio.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -276,6 +304,7 @@
 				0A1000000000000000000012 /* Supabase.swift */,
 				0A1000000000000000000051 /* AccountService.swift */,
 				0A1000000000000000000071 /* AppLockService.swift */,
+				0A100000000000000000007E /* PortfolioService.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -301,6 +330,9 @@
 				0A1000000000000000000062 /* PasswordStrength.swift */,
 				0A100000000000000000006F /* Keychain.swift */,
 				0A1000000000000000000070 /* PINRecord.swift */,
+				0A100000000000000000007F /* LogoAbbreviation.swift */,
+				0A1000000000000000000080 /* CzechPlural.swift */,
+				0A1000000000000000000081 /* SampleData.swift */,
 			);
 			path = Utilities;
 			sourceTree = "<group>";
@@ -341,6 +373,10 @@
 			isa = PBXGroup;
 			children = (
 				0A1000000000000000000056 /* PortfoliosView.swift */,
+				0A1000000000000000000083 /* PortfolioCard.swift */,
+				0A1000000000000000000084 /* PortfolioDeleteConfirmation.swift */,
+				0A1000000000000000000085 /* PortfolioFormView.swift */,
+				0A1000000000000000000086 /* PortfolioDetailView.swift */,
 			);
 			path = Portfolios;
 			sourceTree = "<group>";
@@ -537,6 +573,17 @@
 				0A2000000000000000000079 /* DeleteAccountView.swift in Sources */,
 				0A200000000000000000007A /* WelcomeChartIllustration.swift in Sources */,
 				0A200000000000000000007B /* WelcomeNewsIllustration.swift in Sources */,
+				0A200000000000000000007C /* Broker.swift in Sources */,
+				0A200000000000000000007D /* Portfolio.swift in Sources */,
+				0A200000000000000000007E /* PortfolioService.swift in Sources */,
+				0A200000000000000000007F /* LogoAbbreviation.swift in Sources */,
+				0A2000000000000000000080 /* CzechPlural.swift in Sources */,
+				0A2000000000000000000081 /* SampleData.swift in Sources */,
+				0A2000000000000000000082 /* PickerField.swift in Sources */,
+				0A2000000000000000000083 /* PortfolioCard.swift in Sources */,
+				0A2000000000000000000084 /* PortfolioDeleteConfirmation.swift in Sources */,
+				0A2000000000000000000085 /* PortfolioFormView.swift in Sources */,
+				0A2000000000000000000086 /* PortfolioDetailView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -549,6 +596,7 @@
 				0A2000000000000000000060 /* AccountErrorTests.swift in Sources */,
 				0A200000000000000000006E /* PasswordStrengthTests.swift in Sources */,
 				0A2000000000000000000078 /* AppLockTests.swift in Sources */,
+				0A2000000000000000000087 /* PortfolioTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

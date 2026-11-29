@@ -64,15 +64,17 @@ struct AssetRow: View {
 // (barvy firem z Figmy nejsou v design systému a databáze je u aktiv nemá).
 struct AssetLogo: View {
     let ticker: String
+    var size: CGFloat = 44   // průměr kolečka; větší logo je v Detailu účtu
 
     var body: some View {
         Text(ticker)
-            .textStyle(.microBold)
+            // Ve větším kolečku je i větší písmo.
+            .textStyle(size >= 60 ? .smallBold : .microBold)
             .foregroundStyle(Color(.textOnBrand))
             .lineLimit(1)
             .minimumScaleFactor(0.6)   // delší zkratka se zmenší, aby se vešla
             .padding(.horizontal, 4)
-            .frame(width: 44, height: 44)
+            .frame(width: size, height: size)
             .background(Color(.bgBrand), in: Circle())
             // Kolečko má pevnou velikost, proto zkratka roste s velikostí textu jen
             // do určité míry. Je jen ozdobná – název aktiva je čitelný v řádku vedle.

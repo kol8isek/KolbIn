@@ -11,6 +11,7 @@ struct ComponentCatalog: View {
     @State private var email = "jan.novak@email.cz"
     @State private var password = "heslo1234"
     @State private var quantity = "12"
+    @State private var brokerId: Int? = 1
     @State private var faceID = true
     @State private var pricesChanged = false   // ukázka protočení čísel v řádcích aktiv
 
@@ -231,6 +232,14 @@ struct ComponentCatalog: View {
             FormField(label: "Heslo", text: $password, icon: "lock", isSecure: true)
             FormField(label: "Počet kusů", text: $quantity, suffix: "ks")
                 .keyboardType(.decimalPad)
+            PickerField(label: "Broker", selection: $brokerId) {
+                ForEach(SampleData.brokers) { broker in
+                    Text(broker.name).tag(Optional(broker.id))
+                }
+                Text("Jiný broker").tag(Int?.none)
+            } value: {
+                Text(SampleData.brokers.first { $0.id == brokerId }?.name ?? "Jiný broker")
+            }
         }
     }
 
