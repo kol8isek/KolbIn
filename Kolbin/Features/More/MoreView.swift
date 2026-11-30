@@ -6,6 +6,9 @@ import SwiftUI
 struct MoreView: View {
     @Environment(AccountService.self) private var account
 
+    // Odhlášení se potvrzuje, aby se uživatel neodhlásil omylem.
+    @State private var isConfirmingSignOut = false
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 24) {
@@ -28,9 +31,7 @@ struct MoreView: View {
                 }
 
                 Button("Odhlásit se", role: .destructive) {
-                    Task {
-                        await account.signOut()
-                    }
+                    isConfirmingSignOut = true
                 }
                 .buttonStyle(AppButtonStyle(.secondary))
             }
@@ -39,6 +40,16 @@ struct MoreView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(.bgCanvas))
             .navigationTitle("Více")
+            .alert("Odhlásit se?", isPresented: $isConfirmingSignOut) {
+                Button("Odhlásit se", role: .destructive) {
+                    Task {
+                        await account.signOut()
+                    }
+                }
+                Button("Zrušit", role: .cancel) {}
+            } message: {
+                Text("Z telefonu se smaže i PIN a nastavení zámku. Pro další přihlášení budete potřebovat e-mail a heslo.")
+            }
         }
     }
 }
