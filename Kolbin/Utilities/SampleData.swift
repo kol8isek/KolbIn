@@ -38,6 +38,40 @@ enum SampleData {
               currency: "USD", exchange: "CC", figi: nil, createdAt: date(2026, 11, 29)),
     ]
 
+    // Transakce účtů XTB (id 1) a Coinbase (id 3). Desetinná čísla jako podíl celých čísel
+    // (23215 / 100 = 232,15), aby byla přesná – Decimal se nevytváří z Double.
+    static let transactions: [Transaction] = [
+        Transaction(id: 1, portfolioId: 1, assetId: 1, type: .buy, quantity: 12,
+                    pricePerUnit: Decimal(23215) / 100, fee: 1, currency: "USD",
+                    tradeDate: tradeDate("2026-10-21"), externalId: nil, source: .manual,
+                    importedAt: nil, note: nil, createdAt: date(2026, 10, 21)),
+        Transaction(id: 2, portfolioId: 1, assetId: 10, type: .buy, quantity: 10,
+                    pricePerUnit: Decimal(1045) / 10, fee: 0, currency: "EUR",
+                    tradeDate: tradeDate("2026-09-30"), externalId: nil, source: .manual,
+                    importedAt: nil, note: nil, createdAt: date(2026, 9, 30)),
+        Transaction(id: 3, portfolioId: 1, assetId: 1, type: .dividend, quantity: 1,
+                    pricePerUnit: Decimal(312) / 100, fee: Decimal(47) / 100, currency: "USD",
+                    tradeDate: tradeDate("2026-11-14"), externalId: nil, source: .manual,
+                    importedAt: nil, note: nil, createdAt: date(2026, 11, 14)),
+        Transaction(id: 4, portfolioId: 1, assetId: nil, type: .fee, quantity: 0,
+                    pricePerUnit: 0, fee: 38, currency: "CZK",
+                    tradeDate: tradeDate("2026-10-02"), externalId: nil, source: .manual,
+                    importedAt: nil, note: "Konverze měny", createdAt: date(2026, 10, 2)),
+        Transaction(id: 5, portfolioId: 1, assetId: 1, type: .sell, quantity: 2,
+                    pricePerUnit: 240, fee: 1, currency: "USD",
+                    tradeDate: tradeDate("2026-11-20"), externalId: nil, source: .manual,
+                    importedAt: nil, note: nil, createdAt: date(2026, 11, 20)),
+        Transaction(id: 6, portfolioId: 3, assetId: 14, type: .buy, quantity: Decimal(4) / 1000,
+                    pricePerUnit: 104_000, fee: 0, currency: "USD",
+                    tradeDate: tradeDate("2026-10-01"), externalId: nil, source: .manual,
+                    importedAt: nil, note: nil, createdAt: date(2026, 10, 1)),
+    ]
+
+    // Den obchodu z textu, stejně jako přichází z databáze.
+    private static func tradeDate(_ text: String) -> Date {
+        DateOnly.date(from: text) ?? Date()
+    }
+
     // Datum z roku, měsíce a dne (v poledne, aby se v žádném časovém pásmu neposunulo o den).
     private static func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
         let components = DateComponents(year: year, month: month, day: day, hour: 12)

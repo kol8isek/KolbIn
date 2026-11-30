@@ -7,6 +7,7 @@ struct MainTabView: View {
     // Služba pro účty patří přihlášenému uživateli: vznikne se záložkami a po odhlášení
     // zanikne i s jeho daty. Do prostředí ji dostanou všechny záložky.
     @State private var portfolioService = PortfolioService()
+    @State private var transactionService = TransactionService()
 
     var body: some View {
         TabView {
@@ -22,6 +23,7 @@ struct MainTabView: View {
                 .tabItem { Label("Více", systemImage: "square.grid.2x2") }
         }
         .environment(portfolioService)
+        .environment(transactionService)
     }
 }
 

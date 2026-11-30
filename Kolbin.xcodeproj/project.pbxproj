@@ -87,6 +87,18 @@
 		0A200000000000000000008A /* AssetSearchResultsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000008A /* AssetSearchResultsView.swift */; };
 		0A200000000000000000008B /* AssetDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000008B /* AssetDetailView.swift */; };
 		0A200000000000000000008C /* AssetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000008C /* AssetTests.swift */; };
+		0A200000000000000000008D /* Transaction.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000008D /* Transaction.swift */; };
+		0A200000000000000000008E /* TransactionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000008E /* TransactionService.swift */; };
+		0A200000000000000000008F /* DateOnly.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000008F /* DateOnly.swift */; };
+		0A2000000000000000000090 /* DecimalInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000090 /* DecimalInput.swift */; };
+		0A2000000000000000000091 /* DashedButtonLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000091 /* DashedButtonLabel.swift */; };
+		0A2000000000000000000092 /* AssetPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000092 /* AssetPickerView.swift */; };
+		0A2000000000000000000093 /* TransactionDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000093 /* TransactionDraft.swift */; };
+		0A2000000000000000000094 /* TransactionRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000094 /* TransactionRow.swift */; };
+		0A2000000000000000000095 /* TransactionDeleteConfirmation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000095 /* TransactionDeleteConfirmation.swift */; };
+		0A2000000000000000000096 /* TransactionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000096 /* TransactionsView.swift */; };
+		0A2000000000000000000097 /* TransactionFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000097 /* TransactionFormView.swift */; };
+		0A2000000000000000000098 /* TransactionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000098 /* TransactionTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -182,6 +194,18 @@
 		0A100000000000000000008A /* AssetSearchResultsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetSearchResultsView.swift; sourceTree = "<group>"; };
 		0A100000000000000000008B /* AssetDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetDetailView.swift; sourceTree = "<group>"; };
 		0A100000000000000000008C /* AssetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetTests.swift; sourceTree = "<group>"; };
+		0A100000000000000000008D /* Transaction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Transaction.swift; sourceTree = "<group>"; };
+		0A100000000000000000008E /* TransactionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionService.swift; sourceTree = "<group>"; };
+		0A100000000000000000008F /* DateOnly.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DateOnly.swift; sourceTree = "<group>"; };
+		0A1000000000000000000090 /* DecimalInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DecimalInput.swift; sourceTree = "<group>"; };
+		0A1000000000000000000091 /* DashedButtonLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashedButtonLabel.swift; sourceTree = "<group>"; };
+		0A1000000000000000000092 /* AssetPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetPickerView.swift; sourceTree = "<group>"; };
+		0A1000000000000000000093 /* TransactionDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionDraft.swift; sourceTree = "<group>"; };
+		0A1000000000000000000094 /* TransactionRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionRow.swift; sourceTree = "<group>"; };
+		0A1000000000000000000095 /* TransactionDeleteConfirmation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionDeleteConfirmation.swift; sourceTree = "<group>"; };
+		0A1000000000000000000096 /* TransactionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionsView.swift; sourceTree = "<group>"; };
+		0A1000000000000000000097 /* TransactionFormView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionFormView.swift; sourceTree = "<group>"; };
+		0A1000000000000000000098 /* TransactionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -247,6 +271,7 @@
 				0A1000000000000000000078 /* AppLockTests.swift */,
 				0A1000000000000000000087 /* PortfolioTests.swift */,
 				0A100000000000000000008C /* AssetTests.swift */,
+				0A1000000000000000000098 /* TransactionTests.swift */,
 			);
 			path = KolbinTests;
 			sourceTree = "<group>";
@@ -296,6 +321,7 @@
 				0A1000000000000000000073 /* PINPad.swift */,
 				0A1000000000000000000074 /* StepProgress.swift */,
 				0A1000000000000000000082 /* PickerField.swift */,
+				0A1000000000000000000091 /* DashedButtonLabel.swift */,
 			);
 			path = DesignSystem;
 			sourceTree = "<group>";
@@ -306,6 +332,7 @@
 				0A100000000000000000007C /* Broker.swift */,
 				0A100000000000000000007D /* Portfolio.swift */,
 				0A1000000000000000000088 /* Asset.swift */,
+				0A100000000000000000008D /* Transaction.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -318,6 +345,7 @@
 				0A1000000000000000000071 /* AppLockService.swift */,
 				0A100000000000000000007E /* PortfolioService.swift */,
 				0A1000000000000000000089 /* AssetService.swift */,
+				0A100000000000000000008E /* TransactionService.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -346,6 +374,8 @@
 				0A100000000000000000007F /* LogoAbbreviation.swift */,
 				0A1000000000000000000080 /* CzechPlural.swift */,
 				0A1000000000000000000081 /* SampleData.swift */,
+				0A100000000000000000008F /* DateOnly.swift */,
+				0A1000000000000000000090 /* DecimalInput.swift */,
 			);
 			path = Utilities;
 			sourceTree = "<group>";
@@ -390,6 +420,11 @@
 				0A1000000000000000000084 /* PortfolioDeleteConfirmation.swift */,
 				0A1000000000000000000085 /* PortfolioFormView.swift */,
 				0A1000000000000000000086 /* PortfolioDetailView.swift */,
+				0A1000000000000000000093 /* TransactionDraft.swift */,
+				0A1000000000000000000094 /* TransactionRow.swift */,
+				0A1000000000000000000095 /* TransactionDeleteConfirmation.swift */,
+				0A1000000000000000000096 /* TransactionsView.swift */,
+				0A1000000000000000000097 /* TransactionFormView.swift */,
 			);
 			path = Portfolios;
 			sourceTree = "<group>";
@@ -399,6 +434,7 @@
 			children = (
 				0A100000000000000000008A /* AssetSearchResultsView.swift */,
 				0A100000000000000000008B /* AssetDetailView.swift */,
+				0A1000000000000000000092 /* AssetPickerView.swift */,
 			);
 			path = Asset;
 			sourceTree = "<group>";
@@ -603,6 +639,17 @@
 				0A2000000000000000000089 /* AssetService.swift in Sources */,
 				0A200000000000000000008A /* AssetSearchResultsView.swift in Sources */,
 				0A200000000000000000008B /* AssetDetailView.swift in Sources */,
+				0A200000000000000000008D /* Transaction.swift in Sources */,
+				0A200000000000000000008E /* TransactionService.swift in Sources */,
+				0A200000000000000000008F /* DateOnly.swift in Sources */,
+				0A2000000000000000000090 /* DecimalInput.swift in Sources */,
+				0A2000000000000000000091 /* DashedButtonLabel.swift in Sources */,
+				0A2000000000000000000092 /* AssetPickerView.swift in Sources */,
+				0A2000000000000000000093 /* TransactionDraft.swift in Sources */,
+				0A2000000000000000000094 /* TransactionRow.swift in Sources */,
+				0A2000000000000000000095 /* TransactionDeleteConfirmation.swift in Sources */,
+				0A2000000000000000000096 /* TransactionsView.swift in Sources */,
+				0A2000000000000000000097 /* TransactionFormView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -617,6 +664,7 @@
 				0A2000000000000000000078 /* AppLockTests.swift in Sources */,
 				0A2000000000000000000087 /* PortfolioTests.swift in Sources */,
 				0A200000000000000000008C /* AssetTests.swift in Sources */,
+				0A2000000000000000000098 /* TransactionTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

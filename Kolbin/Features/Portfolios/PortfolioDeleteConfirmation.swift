@@ -12,6 +12,7 @@ private struct PortfolioDeleteConfirmation: ViewModifier {
     let onDeleted: () -> Void
 
     @Environment(PortfolioService.self) private var service
+    @Environment(TransactionService.self) private var transactionService
     @State private var errorMessage: String?
 
     func body(content: Content) -> some View {
@@ -59,6 +60,8 @@ private struct PortfolioDeleteConfirmation: ViewModifier {
     private func delete(_ portfolio: Portfolio) async {
         do {
             try await service.delete(portfolio)
+            // Transakce účtu smazala databáze, z paměti aplikace se odeberou tady.
+            transactionService.forgetTransactions(inPortfolio: portfolio.id)
             onDeleted()
         } catch {
             errorMessage = error.localizedDescription

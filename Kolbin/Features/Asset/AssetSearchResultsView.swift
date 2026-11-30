@@ -7,6 +7,9 @@ import SwiftUI
 struct AssetSearchResultsView: View {
     // Text z hledacího pole.
     let query: String
+    // Výběr aktiva (Nová transakce): klepnutí na výsledek zavolá onSelect.
+    // Bez něj (Přehled) klepnutí otevře Detail aktiva.
+    var onSelect: ((Asset) -> Void)? = nil
 
     @State private var results: [Asset] = []
     // Text, ke kterému patří results. Podle něj se v názvech zvýrazňuje shoda.
@@ -67,11 +70,20 @@ struct AssetSearchResultsView: View {
 
                 Card(padding: 0, spacing: 0) {
                     ForEach(results) { asset in
-                        // Klepnutí otevře Detail aktiva (navigationDestination je v Přehledu).
-                        NavigationLink(value: asset) {
-                            AssetSearchRow(asset: asset, searchedText: searchedText)
+                        if let onSelect {
+                            Button {
+                                onSelect(asset)
+                            } label: {
+                                AssetSearchRow(asset: asset, searchedText: searchedText)
+                            }
+                            .buttonStyle(PressableButtonStyle())
+                        } else {
+                            // Klepnutí otevře Detail aktiva (navigationDestination je v Přehledu).
+                            NavigationLink(value: asset) {
+                                AssetSearchRow(asset: asset, searchedText: searchedText)
+                            }
+                            .buttonStyle(PressableButtonStyle())
                         }
-                        .buttonStyle(PressableButtonStyle())
 
                         if asset.id != results.last?.id {
                             RowDivider(leading: 72)

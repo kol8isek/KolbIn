@@ -142,15 +142,7 @@ struct PortfoliosView: View {
         Button {
             isCreating = true
         } label: {
-            Label("Přidat účet", systemImage: "plus")
-                .textStyle(.textBold)
-                .foregroundStyle(Color(.textBrand))
-                .frame(maxWidth: .infinity, minHeight: 64)
-                .background {
-                    RoundedRectangle(cornerRadius: 24)
-                        .strokeBorder(Color(.borderStrong), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
-                }
-                .contentShape(RoundedRectangle(cornerRadius: 24))
+            DashedButtonLabel(title: "Přidat účet", systemImage: "plus")
         }
         .buttonStyle(PressableButtonStyle())
     }
@@ -171,11 +163,13 @@ struct PortfoliosView: View {
 #Preview("Účty") {
     PortfoliosView()
         .environment(PortfolioService(portfolios: SampleData.portfolios, brokers: SampleData.brokers))
+        .environment(TransactionService(transactions: SampleData.transactions, assets: SampleData.assets))
         .environment(\.locale, Locale(identifier: "cs_CZ"))
 }
 
 #Preview("Bez účtů · tmavý") {
     PortfoliosView()
         .environment(PortfolioService(portfolios: [], brokers: SampleData.brokers))
+        .environment(TransactionService(transactions: [], assets: []))
         .preferredColorScheme(.dark)
 }
