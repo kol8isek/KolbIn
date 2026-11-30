@@ -8,6 +8,7 @@ struct MainTabView: View {
     // zanikne i s jeho daty. Do prostředí ji dostanou všechny záložky.
     @State private var portfolioService = PortfolioService()
     @State private var transactionService = TransactionService()
+    @State private var marketDataService = MarketDataService()
 
     var body: some View {
         TabView {
@@ -24,6 +25,7 @@ struct MainTabView: View {
         }
         .environment(portfolioService)
         .environment(transactionService)
+        .environment(marketDataService)
     }
 }
 

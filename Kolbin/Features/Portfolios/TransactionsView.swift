@@ -33,7 +33,9 @@ struct TransactionsView: View {
                 }
             }
             .sheet(isPresented: $isCreating) {
-                TransactionFormView(transaction: nil, asset: nil, portfolioId: portfolioId)
+                // Typ nové transakce podle vybraného filtru (Vše = nákup).
+                TransactionFormView(transaction: nil, asset: nil, portfolioId: portfolioId,
+                                    type: typeFilter ?? .buy)
             }
             .sheet(item: $editedTransaction) { transaction in
                 TransactionFormView(transaction: transaction, asset: service.asset(for: transaction),

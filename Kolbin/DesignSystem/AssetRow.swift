@@ -11,7 +11,7 @@ struct AssetRow: View {
     let ticker: String          // zkratka v kolečku, např. „AAPL“
     let name: String            // např. „Apple“
     let detail: String          // např. „12 ks · XTB“
-    let value: Decimal          // hodnota pozice nebo cena
+    let value: Decimal?         // hodnota pozice nebo cena; nil = cena zatím není („Bez ceny“)
     let currencyCode: String    // měna hodnoty, např. „CZK“
     var change: Decimal? = nil  // změna jako podíl: 0,024 znamená 2,4 %
 
@@ -42,12 +42,18 @@ struct AssetRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 VStack(alignment: isLargeText ? .leading : .trailing, spacing: 2) {
-                    // Celé částky bez haléřů, jako ve Figmě.
-                    Text(value, format: .currency(code: currencyCode).precision(.fractionLength(0)))
-                        .textStyle(.textBold)
-                        .monospacedDigit()
-                        .foregroundStyle(Color(.textPrimary))
-                        .numberTransition(value: value)
+                    if let value {
+                        // Celé částky bez haléřů, jako ve Figmě.
+                        Text(value, format: .currency(code: currencyCode).precision(.fractionLength(0)))
+                            .textStyle(.textBold)
+                            .monospacedDigit()
+                            .foregroundStyle(Color(.textPrimary))
+                            .numberTransition(value: value)
+                    } else {
+                        Text("Bez ceny")
+                            .textStyle(.descriptionRegular)
+                            .foregroundStyle(Color(.textTertiary))
+                    }
                     if let change {
                         ChangeLabel(change: change)
                     }

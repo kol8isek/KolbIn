@@ -36,6 +36,10 @@ struct PortfoliosView: View {
                 .navigationDestination(for: Portfolio.self) { portfolio in
                     PortfolioDetailView(portfolioId: portfolio.id)
                 }
+                // Klepnutí na pozici v Detailu účtu otevře Detail aktiva.
+                .navigationDestination(for: Asset.self) { asset in
+                    AssetDetailView(asset: asset)
+                }
                 .sheet(isPresented: $isCreating) {
                     PortfolioFormView(portfolio: nil)
                 }
@@ -164,6 +168,7 @@ struct PortfoliosView: View {
     PortfoliosView()
         .environment(PortfolioService(portfolios: SampleData.portfolios, brokers: SampleData.brokers))
         .environment(TransactionService(transactions: SampleData.transactions, assets: SampleData.assets))
+        .environment(MarketDataService(prices: SampleData.prices, rates: SampleData.rates))
         .environment(\.locale, Locale(identifier: "cs_CZ"))
 }
 
@@ -171,5 +176,6 @@ struct PortfoliosView: View {
     PortfoliosView()
         .environment(PortfolioService(portfolios: [], brokers: SampleData.brokers))
         .environment(TransactionService(transactions: [], assets: []))
+        .environment(MarketDataService(prices: [], rates: []))
         .preferredColorScheme(.dark)
 }

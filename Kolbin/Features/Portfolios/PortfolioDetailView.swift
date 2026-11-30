@@ -1,12 +1,16 @@
 import SwiftUI
 
-// Detail účtu. Zatím ukazuje logo a popisek účtu a v menu … vpravo nahoře
-// Upravit a Smazat (jako ve Figmě). Hodnota, graf a pozice přibudou v kroku 2.4,
-// tlačítko Transakce v kroku 2.3.
+// Detail účtu podle Figmy: logo, hodnota účtu v korunách a nerealizovaný zisk, karta
+// s částkami (Vloženo, zisky, dividendy), pozice a tlačítko Transakce. Vpravo nahoře
+// menu … s Upravit a Smazat. Všechno se počítá z transakcí, posledních cen a kurzů ČNB
+// (PositionCalculator). Graf a změna „za rok“ přibudou s grafy (krok 4.x),
+// Import výpisu v kroku 7.3.
 struct PortfolioDetailView: View {
     let portfolioId: Int
 
     @Environment(PortfolioService.self) private var service
+    @Environment(TransactionService.self) private var transactionService
+    @Environment(MarketDataService.self) private var marketData
     @Environment(\.dismiss) private var dismiss
 
     @State private var isEditing = false
@@ -16,6 +20,10 @@ struct PortfolioDetailView: View {
     // sama překreslí s novými údaji.
     private var portfolio: Portfolio? {
         service.portfolios.first { $0.id == portfolioId }
+    }
+
+    private var transactions: [Transaction] {
+        transactionService.transactions(inPortfolio: portfolioId)
     }
 
     var body: some View {
@@ -54,34 +62,42 @@ struct PortfolioDetailView: View {
         .portfolioDeleteConfirmation(for: $portfolioToDelete) {
             dismiss()
         }
+        .task {
+            if !transactionService.hasLoaded {
+                await transactionService.load()
+            }
+        }
+        // Ceny a kurzy se načtou znovu po každé změně transakcí (nové aktivum, jiné datum).
+        .task(id: transactions) {
+            await marketData.load(for: transactions, assets: transactionService.assets)
+        }
     }
 
     private func content(for portfolio: Portfolio) -> some View {
-        let broker = service.broker(for: portfolio)
-        let date = portfolio.createdAt.formatted(date: .numeric, time: .omitted)
-        let subtitle = (portfolio.detailParts(broker: broker) + ["založeno \(date)"]).joined(separator: " · ")
+        let summary = PositionCalculator.summary(transactions: transactions,
+                                                 assets: transactionService.assets,
+                                                 prices: marketData.prices,
+                                                 converter: marketData.converter)
+        // Při prvním načítání cen ještě nejsou čísla k dispozici.
+        let isWaitingForPrices = marketData.isLoading && summary.positions.contains { $0.price == nil }
 
         return ScrollView {
             VStack(spacing: 24) {
-                VStack(spacing: 12) {
-                    PortfolioLogo(portfolio: portfolio, broker: broker, size: 64)
-                    Text(subtitle)
-                        .textStyle(.descriptionRegular)
-                        .foregroundStyle(Color(.textSecondary))
-                        .multilineTextAlignment(.center)
-                }
-                .padding(.top, 8)
+                header(portfolio, summary: summary, isWaitingForPrices: isWaitingForPrices)
 
-                Card {
-                    Label("Připravujeme", systemImage: "chart.line.uptrend.xyaxis")
-                        .textStyle(.textBold)
-                        .foregroundStyle(Color(.textPrimary))
-                    Text("Hodnota, zisk a pozice účtu přibudou v kroku 2.4.")
-                        .textStyle(.textRegular)
-                        .foregroundStyle(Color(.textSecondary))
+                if transactions.isEmpty {
+                    emptyCard
+                } else {
+                    if !isWaitingForPrices {
+                        warnings(summary)
+                    }
+                    PortfolioStatsCard(summary: summary)
+                    if !summary.positions.isEmpty {
+                        PositionsCard(positions: summary.positions)
+                    }
                 }
 
-                // Transakce účtu, jako tlačítko Transakce ve Figmě (Import výpisu přibude v kroku 7.3).
+                // Transakce účtu (Import výpisu přibude v kroku 7.3).
                 NavigationLink {
                     TransactionsView(portfolioId: portfolio.id)
                 } label: {
@@ -92,6 +108,126 @@ struct PortfolioDetailView: View {
             .padding(.horizontal, Spacing.screenPadding)
             .padding(.bottom, 24)
         }
+        // Stažením dolů se načtou znovu transakce i ceny a kurzy.
+        .refreshable {
+            await transactionService.load()
+            await marketData.load(for: transactions, assets: transactionService.assets)
+        }
+    }
+
+    // MARK: - Hlavička
+
+    private func header(_ portfolio: Portfolio, summary: PortfolioSummary, isWaitingForPrices: Bool) -> some View {
+        let broker = service.broker(for: portfolio)
+        let date = portfolio.createdAt.formatted(date: .numeric, time: .omitted)
+        let subtitle = (portfolio.detailParts(broker: broker) + ["založeno \(date)"]).joined(separator: " · ")
+
+        return VStack(spacing: 10) {
+            PortfolioLogo(portfolio: portfolio, broker: broker, size: 64)
+
+            if isWaitingForPrices {
+                ProgressView()
+                    .frame(height: 48)
+            } else {
+                // Hodnota účtu v korunách, celá čísla jako ve Figmě.
+                Text(summary.value, format: .currency(code: "CZK").precision(.fractionLength(0)))
+                    .textStyle(.numberHero)
+                    .foregroundStyle(Color(.textPrimary))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .numberTransition(value: summary.value)
+
+                if let percent = summary.unrealizedPercent {
+                    profitBadge(profit: summary.unrealizedProfit, percent: percent)
+                }
+            }
+
+            Text(subtitle)
+                .textStyle(.descriptionRegular)
+                .foregroundStyle(Color(.textSecondary))
+                .multilineTextAlignment(.center)
+        }
+        .padding(.top, 8)
+    }
+
+    // „▲ 76 120 Kč · 14,2 %  od nákupu“ – nerealizovaný zisk držených pozic.
+    // Směr ukazuje trojúhelník, proto jsou čísla bez znaménka (jako ve Figmě).
+    private func profitBadge(profit: Decimal, percent: Decimal) -> some View {
+        let amount = abs(profit).formatted(.currency(code: "CZK").precision(.fractionLength(0)))
+        let share = abs(percent).formatted(.percent.precision(.fractionLength(1)))
+        let isLoss = profit < 0
+
+        return HStack(spacing: 8) {
+            Badge("\(amount) · \(share)", kind: isLoss ? .negative : .positive,
+                  icon: isLoss ? "arrowtriangle.down.fill" : "triangle.fill")
+            Text("od nákupu")
+                .textStyle(.descriptionRegular)
+                .foregroundStyle(Color(.textTertiary))
+        }
+        // VoiceOver trojúhelník nevidí, dostane proto čísla se znaménkem.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Zisk od nákupu \(profit.formatted(.currency(code: "CZK").precision(.fractionLength(0)).sign(strategy: .always()))), \(percent.formatted(.percent.precision(.fractionLength(1)).sign(strategy: .always())))"))
+    }
+
+    // MARK: - Prázdný účet a upozornění
+
+    private var emptyCard: some View {
+        Card {
+            Label("Zatím žádné transakce", systemImage: "arrow.left.arrow.right")
+                .textStyle(.textBold)
+                .foregroundStyle(Color(.textPrimary))
+            Text("Zapište první nákup a uvidíte tu pozice, hodnotu a zisk účtu.")
+                .textStyle(.textRegular)
+                .foregroundStyle(Color(.textSecondary))
+        }
+    }
+
+    // Upozornění, když čísla nejsou úplná: chybí cena, kurz, nebo se prodalo víc, než bylo.
+    @ViewBuilder private func warnings(_ summary: PortfolioSummary) -> some View {
+        let messages = warningMessages(summary)
+        if !messages.isEmpty {
+            Card(spacing: 8) {
+                ForEach(messages, id: \.self) { message in
+                    Label(message, systemImage: "exclamationmark.triangle.fill")
+                        .textStyle(.descriptionRegular)
+                        .foregroundStyle(Color(.textPrimary))
+                        .labelStyle(WarningLabelStyle())
+                }
+            }
+        }
+    }
+
+    private func warningMessages(_ summary: PortfolioSummary) -> [String] {
+        var messages: [String] = []
+        if let loadError = marketData.loadError {
+            messages.append(loadError)
+        }
+        let withoutPrice = summary.positionsWithoutPrice.map(\.asset.name)
+        if !withoutPrice.isEmpty {
+            messages.append("Bez ceny: \(withoutPrice.joined(separator: ", ")). Jejich hodnota není v součtu.")
+        }
+        // U každé měny stačí první den, pro který kurz chybí.
+        var reportedCurrencies = Set<String>()
+        for missing in summary.missingRates where !reportedCurrencies.contains(missing.currency) {
+            reportedCurrencies.insert(missing.currency)
+            messages.append("Chybí kurz ČNB pro \(missing.currency) k \(DateOnly.formatted(missing.date)). "
+                            + "Částky v této měně nemusí být úplné.")
+        }
+        for position in summary.positions where position.hasOversell {
+            messages.append("U aktiva \(position.asset.name) je prodáno víc kusů, než bylo koupeno. Zkontrolujte transakce.")
+        }
+        return messages
+    }
+}
+
+// Ikona upozornění oranžově, text vedle ní.
+private struct WarningLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            configuration.icon
+                .foregroundStyle(Color(.statusWarning))
+            configuration.title
+        }
     }
 }
 
@@ -101,5 +237,6 @@ struct PortfolioDetailView: View {
     }
     .environment(PortfolioService(portfolios: SampleData.portfolios, brokers: SampleData.brokers))
     .environment(TransactionService(transactions: SampleData.transactions, assets: SampleData.assets))
+    .environment(MarketDataService(prices: SampleData.prices, rates: SampleData.rates))
     .environment(\.locale, Locale(identifier: "cs_CZ"))
 }

@@ -24,6 +24,17 @@ enum DateOnly {
         return calendar.date(from: components)
     }
 
+    // Načte sloupec typu date z řádku databáze. Neplatné datum je chyba převodu.
+    // Používají ho modely, které mají vlastní init(from:) (Transaction, PricePoint, ExchangeRate).
+    static func decode<Key: CodingKey>(from container: KeyedDecodingContainer<Key>, forKey key: Key) throws -> Date {
+        let text = try container.decode(String.self, forKey: key)
+        guard let date = date(from: text) else {
+            throw DecodingError.dataCorruptedError(forKey: key, in: container,
+                                                   debugDescription: "Neplatné datum \(text)")
+        }
+        return date
+    }
+
     // Datum → „2026-10-21“ pro databázi. Čísla se tu skládají ručně, protože jde
     // o pevný formát pro server, ne o text pro uživatele.
     static func string(from date: Date) -> String {

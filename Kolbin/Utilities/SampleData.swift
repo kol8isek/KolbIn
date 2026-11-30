@@ -67,6 +67,21 @@ enum SampleData {
                     importedAt: nil, note: nil, createdAt: date(2026, 10, 1)),
     ]
 
+    // Poslední ceny ukázkových aktiv (v měně aktiva).
+    static let prices: [PricePoint] = [
+        PricePoint(assetId: 1, priceDate: tradeDate("2026-11-27"), closePrice: Decimal(23840) / 100),
+        PricePoint(assetId: 10, priceDate: tradeDate("2026-11-27"), closePrice: Decimal(10612) / 100),
+        PricePoint(assetId: 14, priceDate: tradeDate("2026-11-29"), closePrice: 96_500),
+    ]
+
+    // Kurzy ČNB pro ukázkové transakce a ceny.
+    static let rates: [ExchangeRate] = [
+        ExchangeRate(currency: "USD", rateDate: tradeDate("2026-09-30"), rate: Decimal(22710) / 1000),
+        ExchangeRate(currency: "EUR", rateDate: tradeDate("2026-09-30"), rate: Decimal(24680) / 1000),
+        ExchangeRate(currency: "USD", rateDate: tradeDate("2026-11-27"), rate: Decimal(23120) / 1000),
+        ExchangeRate(currency: "EUR", rateDate: tradeDate("2026-11-27"), rate: Decimal(24350) / 1000),
+    ]
+
     // Den obchodu z textu, stejně jako přichází z databáze.
     private static func tradeDate(_ text: String) -> Date {
         DateOnly.date(from: text) ?? Date()

@@ -26,6 +26,11 @@ struct Asset: Codable, Identifiable, Hashable {
         case createdAt = "created_at"
     }
 
+    // Jednotka množství: u kryptoměny ticker („0,004 BTC“), jinak kusy („12 ks“).
+    var quantityUnit: String {
+        assetType == .crypto ? displaySymbol : "ks"
+    }
+
     // Ticker pro zobrazení. Kryptoměna má v symbolu i měnu („BTC-USD“), ukáže se jen „BTC“.
     var displaySymbol: String {
         guard assetType == .crypto, let dash = symbol.firstIndex(of: "-") else {

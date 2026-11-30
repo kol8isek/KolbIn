@@ -20,13 +20,16 @@ struct TransactionFormView: View {
     @State private var transactionToDelete: Transaction?
 
     // asset: aktivum opravované transakce (nebo předvybrané aktivum nové transakce),
-    // portfolioId: předvybraný účet.
-    init(transaction: Transaction?, asset: Asset?, portfolioId: Int?) {
+    // portfolioId: předvybraný účet, type: předvybraný typ nové transakce
+    // (ze seznamu filtrovaného třeba na Dividendy se rovnou přidává dividenda).
+    init(transaction: Transaction?, asset: Asset?, portfolioId: Int?, type: TransactionType = .buy) {
         self.transaction = transaction
         if let transaction {
             _draft = State(initialValue: TransactionDraft(transaction: transaction, asset: asset))
         } else {
-            _draft = State(initialValue: TransactionDraft(portfolioId: portfolioId, asset: asset))
+            var draft = TransactionDraft(portfolioId: portfolioId, asset: asset)
+            draft.type = type
+            _draft = State(initialValue: draft)
         }
     }
 
@@ -215,7 +218,7 @@ struct TransactionFormView: View {
         switch draft.type {
         case .buy, .sell:
             HStack(alignment: .top, spacing: 12) {
-                numberField("Počet kusů", text: $draft.quantity, suffix: quantityUnit)
+                numberField("Počet kusů", text: $draft.quantity, suffix: draft.asset?.quantityUnit ?? "ks")
                 numberField("Cena za kus", text: $draft.price, suffix: draft.currency)
             }
             HStack(alignment: .top, spacing: 12) {
@@ -240,12 +243,6 @@ struct TransactionFormView: View {
     private func numberField(_ label: String, text: Binding<String>, suffix: String, prompt: String = "") -> some View {
         FormField(label: label, text: text, prompt: prompt, suffix: suffix)
             .keyboardType(.decimalPad)
-    }
-
-    // Jednotka počtu: u kryptoměny ticker („BTC“), jinak kusy.
-    private var quantityUnit: String {
-        guard let asset = draft.asset, asset.assetType == .crypto else { return "ks" }
-        return asset.displaySymbol
     }
 
     // Datum obchodu. Výběr je v pevné zóně UTC stejně jako ukládání (viz DateOnly),

@@ -68,12 +68,7 @@ extension Transaction: Decodable {
         pricePerUnit = try container.decode(Decimal.self, forKey: .pricePerUnit)
         fee = try container.decode(Decimal.self, forKey: .fee)
         currency = try container.decode(String.self, forKey: .currency)
-        let dateText = try container.decode(String.self, forKey: .tradeDate)
-        guard let date = DateOnly.date(from: dateText) else {
-            throw DecodingError.dataCorruptedError(forKey: .tradeDate, in: container,
-                                                   debugDescription: "Neplatné datum \(dateText)")
-        }
-        tradeDate = date
+        tradeDate = try DateOnly.decode(from: container, forKey: .tradeDate)
         externalId = try container.decodeIfPresent(String.self, forKey: .externalId)
         source = try container.decode(TransactionSource.self, forKey: .source)
         importedAt = try container.decodeIfPresent(Date.self, forKey: .importedAt)

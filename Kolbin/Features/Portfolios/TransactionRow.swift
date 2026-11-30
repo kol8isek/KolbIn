@@ -58,7 +58,7 @@ struct TransactionRow: View {
             let quantity = transaction.quantity.formatted(.number.precision(.fractionLength(0...8)))
             let price = transaction.pricePerUnit.formatted(.currency(code: transaction.currency)
                 .precision(.fractionLength(2...8)))
-            return "\(quantity) \(unit) × \(price) · \(date)"
+            return "\(quantity) \(asset?.quantityUnit ?? "ks") × \(price) · \(date)"
         case .dividend:
             guard transaction.fee > 0 else { return date }
             let tax = transaction.fee.formatted(.currency(code: transaction.currency))
@@ -67,12 +67,6 @@ struct TransactionRow: View {
             guard let note = transaction.note else { return date }
             return "\(note) · \(date)"
         }
-    }
-
-    // Jednotka množství: u kryptoměny ticker („0,004 BTC“), jinak kusy.
-    private var unit: String {
-        guard let asset, asset.assetType == .crypto else { return "ks" }
-        return asset.displaySymbol
     }
 
     // Barvy podle Figmy: nákup modrý, prodej a dividenda zelené, poplatek oranžový

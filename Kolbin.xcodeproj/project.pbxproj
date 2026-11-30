@@ -99,6 +99,13 @@
 		0A2000000000000000000096 /* TransactionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000096 /* TransactionsView.swift */; };
 		0A2000000000000000000097 /* TransactionFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000097 /* TransactionFormView.swift */; };
 		0A2000000000000000000098 /* TransactionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000098 /* TransactionTests.swift */; };
+		0A2000000000000000000099 /* MarketData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000099 /* MarketData.swift */; };
+		0A200000000000000000009A /* CurrencyConverter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000009A /* CurrencyConverter.swift */; };
+		0A200000000000000000009B /* PositionCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000009B /* PositionCalculator.swift */; };
+		0A200000000000000000009C /* MarketDataService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000009C /* MarketDataService.swift */; };
+		0A200000000000000000009D /* PositionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000009D /* PositionTests.swift */; };
+		0A200000000000000000009E /* PortfolioStatsCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000009E /* PortfolioStatsCard.swift */; };
+		0A200000000000000000009F /* PositionsCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000009F /* PositionsCard.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -206,6 +213,13 @@
 		0A1000000000000000000096 /* TransactionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionsView.swift; sourceTree = "<group>"; };
 		0A1000000000000000000097 /* TransactionFormView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionFormView.swift; sourceTree = "<group>"; };
 		0A1000000000000000000098 /* TransactionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionTests.swift; sourceTree = "<group>"; };
+		0A1000000000000000000099 /* MarketData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketData.swift; sourceTree = "<group>"; };
+		0A100000000000000000009A /* CurrencyConverter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrencyConverter.swift; sourceTree = "<group>"; };
+		0A100000000000000000009B /* PositionCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PositionCalculator.swift; sourceTree = "<group>"; };
+		0A100000000000000000009C /* MarketDataService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketDataService.swift; sourceTree = "<group>"; };
+		0A100000000000000000009D /* PositionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PositionTests.swift; sourceTree = "<group>"; };
+		0A100000000000000000009E /* PortfolioStatsCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioStatsCard.swift; sourceTree = "<group>"; };
+		0A100000000000000000009F /* PositionsCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PositionsCard.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -272,6 +286,7 @@
 				0A1000000000000000000087 /* PortfolioTests.swift */,
 				0A100000000000000000008C /* AssetTests.swift */,
 				0A1000000000000000000098 /* TransactionTests.swift */,
+				0A100000000000000000009D /* PositionTests.swift */,
 			);
 			path = KolbinTests;
 			sourceTree = "<group>";
@@ -333,6 +348,7 @@
 				0A100000000000000000007D /* Portfolio.swift */,
 				0A1000000000000000000088 /* Asset.swift */,
 				0A100000000000000000008D /* Transaction.swift */,
+				0A1000000000000000000099 /* MarketData.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -346,6 +362,9 @@
 				0A100000000000000000007E /* PortfolioService.swift */,
 				0A1000000000000000000089 /* AssetService.swift */,
 				0A100000000000000000008E /* TransactionService.swift */,
+				0A100000000000000000009A /* CurrencyConverter.swift */,
+				0A100000000000000000009B /* PositionCalculator.swift */,
+				0A100000000000000000009C /* MarketDataService.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -425,6 +444,8 @@
 				0A1000000000000000000095 /* TransactionDeleteConfirmation.swift */,
 				0A1000000000000000000096 /* TransactionsView.swift */,
 				0A1000000000000000000097 /* TransactionFormView.swift */,
+				0A100000000000000000009E /* PortfolioStatsCard.swift */,
+				0A100000000000000000009F /* PositionsCard.swift */,
 			);
 			path = Portfolios;
 			sourceTree = "<group>";
@@ -650,6 +671,12 @@
 				0A2000000000000000000095 /* TransactionDeleteConfirmation.swift in Sources */,
 				0A2000000000000000000096 /* TransactionsView.swift in Sources */,
 				0A2000000000000000000097 /* TransactionFormView.swift in Sources */,
+				0A2000000000000000000099 /* MarketData.swift in Sources */,
+				0A200000000000000000009A /* CurrencyConverter.swift in Sources */,
+				0A200000000000000000009B /* PositionCalculator.swift in Sources */,
+				0A200000000000000000009C /* MarketDataService.swift in Sources */,
+				0A200000000000000000009E /* PortfolioStatsCard.swift in Sources */,
+				0A200000000000000000009F /* PositionsCard.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -665,6 +692,7 @@
 				0A2000000000000000000087 /* PortfolioTests.swift in Sources */,
 				0A200000000000000000008C /* AssetTests.swift in Sources */,
 				0A2000000000000000000098 /* TransactionTests.swift in Sources */,
+				0A200000000000000000009D /* PositionTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
