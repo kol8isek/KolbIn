@@ -191,7 +191,7 @@ Každý krok končí aplikací, která jde spustit.
 **2. Portfolia a transakce (funkce 2–5)**
 
 - [x] 2.1 (29. 11. 2026) Portfolia: seznam, založení, přejmenování, smazání s potvrzením; broker ze seznamu, nebo žádný.
-- [ ] 2.2 Hledání aktiva, zatím jen v tabulce asset (testovací aktiva v `supabase/seed/`).
+- [x] 2.2 (29. 11. 2026) Hledání aktiva, zatím jen v tabulce asset (testovací aktiva v `supabase/seed/`).
 - [ ] 2.3 Transakce a Nová transakce: přidání, oprava, smazání.
 - [ ] 2.4 Detail účtu: pozice, průměrná cena, hodnota, zisk v Kč a v % (ceny zatím z testovacích dat). Výpočty s testy.
 

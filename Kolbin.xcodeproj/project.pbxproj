@@ -82,6 +82,11 @@
 		0A2000000000000000000085 /* PortfolioFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000085 /* PortfolioFormView.swift */; };
 		0A2000000000000000000086 /* PortfolioDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000086 /* PortfolioDetailView.swift */; };
 		0A2000000000000000000087 /* PortfolioTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000087 /* PortfolioTests.swift */; };
+		0A2000000000000000000088 /* Asset.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000088 /* Asset.swift */; };
+		0A2000000000000000000089 /* AssetService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000089 /* AssetService.swift */; };
+		0A200000000000000000008A /* AssetSearchResultsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000008A /* AssetSearchResultsView.swift */; };
+		0A200000000000000000008B /* AssetDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000008B /* AssetDetailView.swift */; };
+		0A200000000000000000008C /* AssetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A100000000000000000008C /* AssetTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -172,6 +177,11 @@
 		0A1000000000000000000085 /* PortfolioFormView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioFormView.swift; sourceTree = "<group>"; };
 		0A1000000000000000000086 /* PortfolioDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioDetailView.swift; sourceTree = "<group>"; };
 		0A1000000000000000000087 /* PortfolioTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioTests.swift; sourceTree = "<group>"; };
+		0A1000000000000000000088 /* Asset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Asset.swift; sourceTree = "<group>"; };
+		0A1000000000000000000089 /* AssetService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetService.swift; sourceTree = "<group>"; };
+		0A100000000000000000008A /* AssetSearchResultsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetSearchResultsView.swift; sourceTree = "<group>"; };
+		0A100000000000000000008B /* AssetDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetDetailView.swift; sourceTree = "<group>"; };
+		0A100000000000000000008C /* AssetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -236,6 +246,7 @@
 				0A100000000000000000006E /* PasswordStrengthTests.swift */,
 				0A1000000000000000000078 /* AppLockTests.swift */,
 				0A1000000000000000000087 /* PortfolioTests.swift */,
+				0A100000000000000000008C /* AssetTests.swift */,
 			);
 			path = KolbinTests;
 			sourceTree = "<group>";
@@ -294,6 +305,7 @@
 			children = (
 				0A100000000000000000007C /* Broker.swift */,
 				0A100000000000000000007D /* Portfolio.swift */,
+				0A1000000000000000000088 /* Asset.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -305,6 +317,7 @@
 				0A1000000000000000000051 /* AccountService.swift */,
 				0A1000000000000000000071 /* AppLockService.swift */,
 				0A100000000000000000007E /* PortfolioService.swift */,
+				0A1000000000000000000089 /* AssetService.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -384,6 +397,8 @@
 		0A3000000000000000000023 /* Asset */ = {
 			isa = PBXGroup;
 			children = (
+				0A100000000000000000008A /* AssetSearchResultsView.swift */,
+				0A100000000000000000008B /* AssetDetailView.swift */,
 			);
 			path = Asset;
 			sourceTree = "<group>";
@@ -584,6 +599,10 @@
 				0A2000000000000000000084 /* PortfolioDeleteConfirmation.swift in Sources */,
 				0A2000000000000000000085 /* PortfolioFormView.swift in Sources */,
 				0A2000000000000000000086 /* PortfolioDetailView.swift in Sources */,
+				0A2000000000000000000088 /* Asset.swift in Sources */,
+				0A2000000000000000000089 /* AssetService.swift in Sources */,
+				0A200000000000000000008A /* AssetSearchResultsView.swift in Sources */,
+				0A200000000000000000008B /* AssetDetailView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -597,6 +616,7 @@
 				0A200000000000000000006E /* PasswordStrengthTests.swift in Sources */,
 				0A2000000000000000000078 /* AppLockTests.swift in Sources */,
 				0A2000000000000000000087 /* PortfolioTests.swift in Sources */,
+				0A200000000000000000008C /* AssetTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

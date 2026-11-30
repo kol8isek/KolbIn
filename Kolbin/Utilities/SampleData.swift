@@ -26,6 +26,18 @@ enum SampleData {
                   sortOrder: 0, createdAt: date(2024, 1, 9), note: "Kryptoměny"),
     ]
 
+    // Aktiva ze supabase/seed/testovaci_aktiva.sql (výběr).
+    static let assets: [Asset] = [
+        Asset(id: 1, isin: "US0378331005", symbol: "AAPL", name: "Apple Inc.", assetType: .stock,
+              currency: "USD", exchange: "US", figi: nil, createdAt: date(2026, 11, 29)),
+        Asset(id: 7, isin: "US0382221051", symbol: "AMAT", name: "Applied Materials Inc.", assetType: .stock,
+              currency: "USD", exchange: "US", figi: nil, createdAt: date(2026, 11, 29)),
+        Asset(id: 10, isin: "IE00B4L5Y983", symbol: "EUNL", name: "iShares Core MSCI World UCITS ETF USD (Acc)",
+              assetType: .etf, currency: "EUR", exchange: "XETRA", figi: nil, createdAt: date(2026, 11, 29)),
+        Asset(id: 14, isin: nil, symbol: "BTC-USD", name: "Bitcoin", assetType: .crypto,
+              currency: "USD", exchange: "CC", figi: nil, createdAt: date(2026, 11, 29)),
+    ]
+
     // Datum z roku, měsíce a dne (v poledne, aby se v žádném časovém pásmu neposunulo o den).
     private static func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
         let components = DateComponents(year: year, month: month, day: day, hour: 12)
