@@ -67,9 +67,11 @@ struct PortfolioDetailView: View {
                 await transactionService.load()
             }
         }
-        // Ceny a kurzy se načtou znovu po každé změně transakcí (nové aktivum, jiné datum).
-        .task(id: transactions) {
-            await marketData.load(for: transactions, assets: transactionService.assets)
+        // Ceny a kurzy se načtou po každé změně transakcí (nové aktivum, jiné datum).
+        // Načítají se pro všechny transakce uživatele: telefon si drží data všech jeho
+        // aktiv a z telefonu je to hned, na server jde dotaz, jen když něco chybí.
+        .task(id: transactionService.transactions) {
+            await marketData.load(for: transactionService.transactions, assets: transactionService.assets)
         }
     }
 
@@ -114,9 +116,11 @@ struct PortfolioDetailView: View {
         .refreshable {
             // Načítání běží ve vlastní úloze (Task): SwiftUI obnovení stažením někdy přeruší
             // a s ním by se zrušily i rozběhnuté dotazy na server.
+            // force: zeptat se serveru i na data, která má telefon čerstvá.
             await Task {
                 await transactionService.load()
-                await marketData.load(for: transactions, assets: transactionService.assets)
+                await marketData.load(for: transactionService.transactions,
+                                      assets: transactionService.assets, force: true)
             }.value
         }
     }

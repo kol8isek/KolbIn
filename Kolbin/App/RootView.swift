@@ -46,10 +46,12 @@ struct RootView: View {
                 break
             }
         }
-        // Po odhlášení (i vynuceném) se smaže PIN a volby zámku.
+        // Po odhlášení (i vynuceném) se smaže PIN, volby zámku a kopie tržních dat
+        // v telefonu – další uživatel začíná načisto.
         .onChange(of: account.state) { _, state in
             if state == .signedOut {
                 lock.reset()
+                MarketDataCache.shared.deleteAll()
             }
         }
         // Vysvětlení po vynuceném odhlášení (pětkrát špatný PIN).

@@ -199,7 +199,7 @@ Každý krok končí aplikací, která jde spustit.
 
 - [x] 3.1 (1. 12. 2026) Funkce `cnb-rates` s denním spouštěním; přepočet měn v aplikaci.
 - [x] 3.2 (1. 12. 2026) Funkce `prices` (EODHD, dávkově, historii jen jednou) a `asset-search` (EODHD a OpenFIGI). Pro vývoj stačí klíč „demo“, funguje třeba pro AAPL.US a BTC-USD.CC. Nová aktiva vkládá jen `asset-search` servisním klíčem; soubor `002_…sql` zruší pravidlo `aktiva_pridani`, takže uživatelé aktiva už jen čtou.
-- [ ] 3.3 Kopie tržních dat v SwiftData; čtení telefon → server → funkce.
+- [x] 3.3 (1. 12. 2026) Kopie tržních dat v SwiftData; čtení telefon → server → funkce.
 
 **4. Přehled a grafy (funkce 5, 8)**
 
