@@ -1,10 +1,12 @@
 import Foundation
 import Supabase
 
-// Hledání v číselníku aktiv (tabulka asset). Služba nemá žádný stav, jen posílá
-// dotazy, proto je to enum se statickými funkcemi (nevytváří se z ní objekt).
-// V kroku 3.2 přibude hledání přes serverovou funkci asset-search, když aktivum
-// v tabulce ještě není.
+// Hledání aktiv. Služba nemá žádný stav, jen posílá dotazy, proto je to enum se
+// statickými funkcemi (nevytváří se z ní objekt).
+//   search            – v číselníku aktiv (tabulka asset), rychlé a bez limitu
+//   searchExchanges   – na burzách přes serverovou funkci asset-search, když aktivum
+//                       v tabulce ještě není (počítá se do denního limitu)
+//   add               – vybrané aktivum z burzy přidá funkce asset-search do tabulky
 enum AssetService {
     // Kolik výsledků se načte najednou.
     static let resultLimit = 50
@@ -23,6 +25,43 @@ enum AssetService {
                 .execute()
                 .value
             return sortedByRelevance(assets, for: text)
+        } catch {
+            throw AssetSearchError(error)
+        }
+    }
+
+    // MARK: - Hledání na burzách (serverová funkce asset-search)
+
+    // Tělo požadavku a odpovědi funkce asset-search.
+    private struct SearchRequest: Encodable { let query: String }
+    private struct SearchResponse: Decodable { let results: [ExchangeSearchResult] }
+    private struct AddRequest: Encodable {
+        let add: Listing
+        struct Listing: Encodable { let code: String; let exchange: String }
+    }
+    private struct AddResponse: Decodable { let asset: Asset }
+
+    // Najde aktiva na burzách. Nic se neukládá, jen se vrátí seznam.
+    static func searchExchanges(_ text: String) async throws -> [ExchangeSearchResult] {
+        do {
+            let response: SearchResponse = try await supabase.functions.invoke(
+                "asset-search", options: FunctionInvokeOptions(body: SearchRequest(query: text)))
+            return response.results
+        } catch {
+            throw AssetSearchError(error)
+        }
+    }
+
+    // Přidá aktivum z burzy do společného seznamu (nebo vrátí to, které tam už je).
+    static func add(_ result: ExchangeSearchResult) async throws -> Asset {
+        do {
+            let request = AddRequest(add: .init(code: result.code, exchange: result.exchange))
+            // Aktivum obsahuje datum (created_at) ve formátu databáze, proto se odpověď
+            // čte stejným převodem dat, jaký knihovna používá pro tabulky.
+            let response: AddResponse = try await supabase.functions.invoke(
+                "asset-search", options: FunctionInvokeOptions(body: request),
+                decoder: PostgrestClient.Configuration.jsonDecoder)
+            return response.asset
         } catch {
             throw AssetSearchError(error)
         }
@@ -72,17 +111,33 @@ enum AssetService {
 
 // Chyby při hledání, každá se srozumitelnou českou hláškou.
 enum AssetSearchError: LocalizedError {
-    case offline   // chyba sítě
-    case unknown   // cokoli jiného
+    case offline            // chyba sítě
+    case server(String)     // česká hláška ze serverové funkce (např. vyčerpaný limit)
+    case unknown            // cokoli jiného
 
     init(_ error: Error) {
-        self = error is URLError ? .offline : .unknown
+        if error is URLError {
+            self = .offline
+        } else if let message = serverMessage(from: error) {
+            self = .server(message)
+        } else {
+            self = .unknown
+        }
     }
 
     var errorDescription: String? {
         switch self {
         case .offline: return "Nejste připojeni k internetu. Připojte se a zkuste to znovu."
+        case .server(let message): return message
         case .unknown: return "Hledání se nepovedlo. Zkuste to prosím znovu."
         }
     }
+}
+
+// Česká hláška, kterou serverová funkce poslala v chybové odpovědi ({"error": "…"}),
+// nebo nil, když to není chyba serverové funkce.
+func serverMessage(from error: Error) -> String? {
+    guard case FunctionsError.httpError(_, let data) = error else { return nil }
+    struct Body: Decodable { let error: String }
+    return (try? JSONDecoder().decode(Body.self, from: data))?.error
 }

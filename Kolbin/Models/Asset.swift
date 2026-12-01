@@ -40,6 +40,24 @@ struct Asset: Codable, Identifiable, Hashable {
     }
 }
 
+// Aktivum nalezené na burze přes serverovou funkci asset-search. Ještě není v tabulce
+// asset – přidá se tam, až ho uživatel vybere (AssetService.add).
+struct ExchangeSearchResult: Decodable, Identifiable, Hashable {
+    let code: String            // ticker na burze, např. „NVDA“
+    let exchange: String        // kód burzy podle EODHD, např. „US“
+    let name: String
+    let assetType: AssetType
+    let currency: String
+    let isin: String?
+
+    var id: String { "\(code).\(exchange)" }
+
+    enum CodingKeys: String, CodingKey {
+        case code, exchange, name, currency, isin
+        case assetType = "asset_type"
+    }
+}
+
 // Typ aktiva – výčet asset_type v databázi.
 enum AssetType: String, Codable {
     case stock, etf, crypto, fund

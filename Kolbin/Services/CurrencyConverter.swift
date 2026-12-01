@@ -26,6 +26,11 @@ struct CurrencyConverter {
         if currency == "CZK" {
             return amount
         }
+        // Akcie na londýnské burze (LSE) se obchodují v pencích (GBX): 100 pencí = 1 libra.
+        // ČNB kurz pencí nevyhlašuje, přepočítají se proto na libry.
+        if currency == "GBX" {
+            return czk(amount / 100, currency: "GBP", on: date)
+        }
         guard let rate = rate(for: currency, on: date) else {
             return nil
         }

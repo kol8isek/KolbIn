@@ -78,8 +78,10 @@ struct PortfolioDetailView: View {
                                                  assets: transactionService.assets,
                                                  prices: marketData.prices,
                                                  converter: marketData.converter)
-        // Při prvním načítání cen ještě nejsou čísla k dispozici.
-        let isWaitingForPrices = marketData.isLoading && summary.positions.contains { $0.price == nil }
+        // Při prvním načítání ještě chybí ceny nebo kurzy a čísla by byla jen částečná
+        // (server může u nového aktiva chvíli stahovat jeho historii).
+        let isWaitingForPrices = marketData.isLoading
+            && (summary.positions.contains { $0.price == nil } || !summary.missingRates.isEmpty)
 
         return ScrollView {
             VStack(spacing: 24) {
@@ -87,10 +89,10 @@ struct PortfolioDetailView: View {
 
                 if transactions.isEmpty {
                     emptyCard
-                } else {
-                    if !isWaitingForPrices {
-                        warnings(summary)
-                    }
+                } else if !isWaitingForPrices {
+                    // Částky a pozice až s načtenými cenami a kurzy (během načítání
+                    // je v hlavičce kolečko).
+                    warnings(summary)
                     PortfolioStatsCard(summary: summary)
                     if !summary.positions.isEmpty {
                         PositionsCard(positions: summary.positions)

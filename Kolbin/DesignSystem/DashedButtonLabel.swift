@@ -15,6 +15,9 @@ struct DashedButtonLabel: View {
         Label(title, systemImage: systemImage)
             .textStyle(.textBold)
             .foregroundStyle(Color(.textBrand))
+            .multilineTextAlignment(.center)
+            // Odstup od okraje, aby se delší text nedotýkal čárkovaného rámečku.
+            .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: 64)
             .background {
                 RoundedRectangle(cornerRadius: 24)

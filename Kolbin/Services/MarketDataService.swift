@@ -9,18 +9,48 @@ protocol PriceProvider {
     func latestPrices(for assetIds: [Int]) async throws -> [Int: PricePoint]
 }
 
-// Ceny ze společné mezipaměti na serveru (tabulka price_history).
-// Plní ji serverové funkce, aplikace ji jen čte.
+// Ceny ze společné mezipaměti na serveru (tabulka price_history), kterou plní
+// serverová funkce prices. Nejdřív se čte tabulka (jeden dotaz pro všechna aktiva);
+// funkce se volá jen pro aktiva, jejichž cena chybí, je testovací, nebo ji server
+// naposledy stáhl před víc než 15 minutami.
 struct SupabasePriceProvider: PriceProvider {
     // Jak daleko do minulosti se hledá poslední cena (přes víkendy a svátky).
     private let lookbackDays = 14
+    // Jak dlouho je cena čerstvá (stejně jako ve funkci prices).
+    static let freshMinutes: Double = 15
 
     func latestPrices(for assetIds: [Int]) async throws -> [Int: PricePoint] {
         guard !assetIds.isEmpty else { return [:] }
+        var latest = try await pricesFromTable(for: assetIds)
+
+        let now = Date()
+        let staleIds = assetIds.filter { Self.needsUpdate(latest[$0], now: now) }
+        guard !staleIds.isEmpty else { return latest }
+
+        do {
+            for price in try await pricesFromServer(for: staleIds) {
+                latest[price.assetId] = price
+            }
+        } catch where !error.isCancellation {
+            // Server ceny neobnovil (výpadek EODHD, vyčerpaný limit): zůstanou ceny
+            // z tabulky, které už aplikace má. Zrušené načítání se předá dál.
+        }
+        return latest
+    }
+
+    // Potřebuje cena obnovit? Ano, když chybí, je testovací, nebo ji server stáhl
+    // před víc než 15 minutami.
+    static func needsUpdate(_ price: PricePoint?, now: Date) -> Bool {
+        guard let price else { return true }
+        let freshSince = now.addingTimeInterval(-freshMinutes * 60)
+        return price.source == "test" || (price.fetchedAt ?? .distantPast) < freshSince
+    }
+
+    // Poslední cena každého aktiva z tabulky – jeden dotaz pro všechna aktiva.
+    private func pricesFromTable(for assetIds: [Int]) async throws -> [Int: PricePoint] {
         let since = DateOnly.calendar.date(byAdding: .day, value: -lookbackDays, to: DateOnly.today) ?? DateOnly.today
-        // Jeden dotaz pro všechna aktiva najednou, nejnovější ceny první.
         let rows: [PricePoint] = try await supabase.from("price_history")
-            .select("id_asset, price_date, close_price")
+            .select("id_asset, price_date, close_price, fetched_at, source")
             .in("id_asset", values: assetIds)
             .gte("price_date", value: DateOnly.string(from: since))
             .order("price_date", ascending: false)
@@ -32,6 +62,18 @@ struct SupabasePriceProvider: PriceProvider {
             latest[row.assetId] = row
         }
         return latest
+    }
+
+    // Serverová funkce prices stáhne chybějící ceny z EODHD a vrátí poslední ceny.
+    private func pricesFromServer(for assetIds: [Int]) async throws -> [PricePoint] {
+        struct Request: Encodable {
+            let assetIds: [Int]
+            enum CodingKeys: String, CodingKey { case assetIds = "asset_ids" }
+        }
+        struct Response: Decodable { let prices: [PricePoint] }
+        let response: Response = try await supabase.functions.invoke(
+            "prices", options: FunctionInvokeOptions(body: Request(assetIds: assetIds)))
+        return response.prices
     }
 }
 

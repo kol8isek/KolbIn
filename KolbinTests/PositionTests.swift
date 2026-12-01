@@ -30,6 +30,12 @@ final class PositionTests: XCTestCase {
         XCTAssertEqual(converter.czk(1000, currency: "JPY", on: day("2026-11-20")), 150)
     }
 
+    // Pence (GBX, londýnská burza) se přepočítají přes libru: 2 500 pencí = 25 GBP.
+    func testPenceAreConvertedThroughPound() {
+        let converter = CurrencyConverter(rates: [rate("GBP", "2026-11-20", "28")])
+        XCTAssertEqual(converter.czk(2500, currency: "GBX", on: day("2026-11-20")), 700)
+    }
+
     func testMissingRateReturnsNil() {
         let converter = CurrencyConverter(rates: [rate("USD", "2026-11-20", "23")])
         XCTAssertNil(converter.czk(10, currency: "USD", on: day("2026-11-19")))

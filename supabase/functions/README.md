@@ -12,6 +12,11 @@ Anthropic…) se nastavují v administraci jako Secrets.
 |---|---|---|
 | `delete-account` | smaže účet přihlášeného uživatele i se všemi daty | 1.5 |
 | `cnb-rates` | stáhne kurzy ČNB do tabulky `exchange_rate`; spouští ji plánovač, ne aplikace | 3.1 |
+| `prices` | poslední ceny aktiv z EODHD do `price_history` (historie jednou, pak jen chybějící dny a aktuální cena nejvýš jednou za 15 minut) | 3.2 |
+| `asset-search` | hledání aktiv na burzách (EODHD) a jejich přidání do tabulky `asset` (FIGI z OpenFIGI) | 3.2 |
+
+Denní limity na uživatele (konstanty na začátku funkcí): `prices` 300 volání,
+`asset-search` 50 volání. Počítají se v tabulce `api_usage`.
 
 ## Nasazení na vývojový server (hostovaná Supabase)
 
@@ -65,6 +70,25 @@ podle tajného klíče v hlavičce `apikey`; bez něj funkce odpoví 401.
 
 Naplánované úlohy jsou vidět v **Integrations → Cron** (úloha `kurzy-cnb`).
 
+## Ceny a hledání (`prices`, `asset-search`)
+
+1. **Klíč EODHD:** zaregistruj se na eodhd.com a zkopíruj si **API token**. Bezplatný
+   tarif má 20 dotazů denně (na vývoj stačí), ostrý provoz počítá s tarifem
+   EOD + Intraday. Klíč `demo` funguje jen pro pár titulů (AAPL.US, TSLA.US,
+   BTC-USD.CC) a hledání s ním nejde.
+2. **Tajná proměnná:** v administraci **Edge Functions → Secrets** přidej
+   `EODHD_API_KEY` s tokenem. Nepovinně `OPENFIGI_API_KEY` (bez něj platí nižší limit
+   OpenFIGI, na vývoj stačí).
+3. **Nasazení:** funkce `prices` a `asset-search` nasaď stejně jako ostatní (body 1–5
+   v části Nasazení). Ověřování přihlášení (JWT) nech zapnuté – volá je aplikace.
+4. **SQL:** v SQL Editoru spusť `supabase/sql/004_aktiva_jen_ze_serveru.sql`.
+5. **Testovací ceny:** funkce `prices` je u každého aktiva nahradí skutečnými, jakmile
+   pro něj stáhne historii. Zbytek se dá smazat:
+   `delete from public.price_history where source = 'test';`
+
+Když funkce vrací chybu, důvod je v záložce **Logs** (např. `EODHD historie CEZ.PR: 403`
+znamená, že klíč daný titul nepokrývá).
+
 ## Přechod na VPS
 
 Složky funkcí se zkopírují do složky funkcí vlastní instalace Supabase
@@ -72,4 +96,5 @@ Složky funkcí se zkopírují do složky funkcí vlastní instalace Supabase
 na VPS použije starší proměnnou `SUPABASE_SERVICE_ROLE_KEY`, pokud tam
 `SUPABASE_SECRET_KEYS` není. Stejně tak `cnb-rates`: do Vaultu se na VPS uloží adresa
 vlastní instalace a její `service_role` klíč, pak se spustí `003` a jednorázové
-stažení historie.
+stažení historie. Pro `prices` a `asset-search` se znovu nastaví `EODHD_API_KEY`
+(a případně `OPENFIGI_API_KEY`).
