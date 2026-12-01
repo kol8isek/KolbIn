@@ -51,6 +51,8 @@ final class TransactionService {
             transactions = Self.sorted(rows)
             assets = Dictionary(uniqueKeysWithValues: loadedAssets.map { ($0.id, $0) })
             hasLoaded = true
+        } catch where error.isCancellation {
+            // Zrušené načítání není chyba – zůstanou dříve načtené transakce.
         } catch {
             loadError = TransactionError(error).localizedDescription
         }

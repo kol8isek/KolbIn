@@ -82,6 +82,8 @@ final class MarketDataService {
             // Nové kurzy nahradí dříve načtené kurzy stejných měn.
             rates = rates.filter { !currencies.contains($0.currency) } + newRates
             converter = CurrencyConverter(rates: rates)
+        } catch where error.isCancellation || Task.isCancelled {
+            // Zrušené načítání není chyba – zůstanou dříve načtené ceny a kurzy.
         } catch {
             loadError = error is URLError
                 ? "Nejste připojeni k internetu. Ceny a kurzy se nepodařilo načíst."

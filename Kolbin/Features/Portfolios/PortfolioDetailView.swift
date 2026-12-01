@@ -110,8 +110,12 @@ struct PortfolioDetailView: View {
         }
         // Stažením dolů se načtou znovu transakce i ceny a kurzy.
         .refreshable {
-            await transactionService.load()
-            await marketData.load(for: transactions, assets: transactionService.assets)
+            // Načítání běží ve vlastní úloze (Task): SwiftUI obnovení stažením někdy přeruší
+            // a s ním by se zrušily i rozběhnuté dotazy na server.
+            await Task {
+                await transactionService.load()
+                await marketData.load(for: transactions, assets: transactionService.assets)
+            }.value
         }
     }
 

@@ -48,6 +48,8 @@ final class PortfolioService {
             portfolios = try await portfolioRows
             brokers = try await brokerRows
             hasLoaded = true
+        } catch where error.isCancellation {
+            // Zrušené načítání není chyba – zůstanou dříve načtené účty.
         } catch {
             loadError = PortfolioError(error).localizedDescription
         }
