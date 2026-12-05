@@ -73,7 +73,7 @@ Kontrola vzhledu: když mám obrazovku otevřenou v simulátoru, udělej `xcrun 
 
 - **Server** je Supabase. Během vývoje běží hostovaná Supabase Free (Frankfurt, jen testovací data), ostrý provoz poběží na mém VPS. Adresa serveru a veřejný klíč jsou v aplikaci na jediném místě (`Config/SupabaseConfig.swift`), protože při přechodu na VPS se mění jen tyhle dvě hodnoty. Když server neodpovídá, může být vývojový projekt uspaný (Free se po týdnu bez aktivity uspí) – řekni mi a probudím ho.
 - **Data uživatele** – tabulky profile, portfolio, transaction, watchlist, watchlist_item, price_alert, import_profile, import_column_map, import_type_map a broker_connection – jsou jen na serveru. Aplikace je čte a zapisuje přímo přes supabase-swift a to, kdo vidí který řádek, hlídají pravidla RLS v databázi. Při vkládání neposílej `user_id`, doplní ho databáze (`default auth.uid()`).
-- **Číselníky** broker a asset jsou společné pro všechny a uživatelé je jen čtou. Aktivum se pozná podle ISINu, kryptoměna podle symbolu a burzy. Nová aktiva vkládá jen serverová funkce `asset-search`, aby do společného seznamu nikdo nevložil chybný řádek, který by pak nešel opravit. Databáze to do kroku 3.2 ještě uživatelům dovoluje (pravidlo `aktiva_pridani`); aplikace aktiva sama nevkládá.
+- **Číselníky** broker a asset jsou společné pro všechny a uživatelé je jen čtou. Aktivum se pozná podle ISINu, kryptoměna podle symbolu a burzy. Nová aktiva vkládá jen serverová funkce `asset-search`, aby do společného seznamu nikdo nevložil chybný řádek, který by pak nešel opravit. Pravidlo `aktiva_pridani` zrušil soubor 004, takže uživatelé aktiva jen čtou.
 - **Tržní data** – price_history, price_intraday, exchange_rate, news_item, news_item_asset a ai_summary – jsou společná mezipaměť na serveru. Plní je jen serverové funkce, aplikace je jen čte. Telefon má jejich kopii v SwiftData, a to jen pro aktiva, která uživatel drží nebo sleduje; při odhlášení se kopie smaže. Data hledej nejdřív v telefonu, pak v tabulce na serveru; serverovou funkci volej, jen když čerstvá data chybí.
 - **Externí rozhraní** (EODHD, ČNB, OpenFIGI, Anthropic, Finnhub) volají jen serverové funkce s mými klíči, aplikace nikdy přímo. Zdroj cen schovej za protokol (např. `PriceProvider`), aby šel vyměnit.
 - **Výpočty**
@@ -198,7 +198,7 @@ Každý krok končí aplikací, která jde spustit.
 **3. Tržní data ze serveru (funkce 6, 7)**
 
 - [x] 3.1 (1. 12. 2026) Funkce `cnb-rates` s denním spouštěním; přepočet měn v aplikaci.
-- [x] 3.2 (1. 12. 2026) Funkce `prices` (EODHD, dávkově, historii jen jednou) a `asset-search` (EODHD a OpenFIGI). Pro vývoj stačí klíč „demo“, funguje třeba pro AAPL.US a BTC-USD.CC. Nová aktiva vkládá jen `asset-search` servisním klíčem; soubor `002_…sql` zruší pravidlo `aktiva_pridani`, takže uživatelé aktiva už jen čtou.
+- [x] 3.2 (1. 12. 2026) Funkce `prices` (EODHD, dávkově, historii jen jednou) a `asset-search` (EODHD a OpenFIGI). Pro vývoj stačí klíč „demo“, funguje třeba pro AAPL.US a BTC-USD.CC. Nová aktiva vkládá jen `asset-search` servisním klíčem; soubor `004_aktiva_jen_ze_serveru.sql` zruší pravidlo `aktiva_pridani`, takže uživatelé aktiva už jen čtou.
 - [x] 3.3 (1. 12. 2026) Kopie tržních dat v SwiftData; čtení telefon → server → funkce.
 
 **4. Přehled a grafy (funkce 5, 8)**
