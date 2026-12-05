@@ -49,6 +49,32 @@ final class CachedRate {
     }
 }
 
+// Odkud kam má telefon úplnou historii cen jednoho aktiva (pro grafy na Přehledu).
+// Je ve stejném skladu jako ceny: když iOS sklad smaže, zmizí oba záznamy najednou
+// a historie se stáhne znovu.
+@Model
+final class CachedHistoryRange {
+    var assetId: Int
+    var fromDate: Date    // první den, od kterého se historie stahovala
+    var untilDate: Date   // do kterého dne je historie bez mezer
+
+    init(assetId: Int, range: HistoryRange) {
+        self.assetId = assetId
+        self.fromDate = range.from
+        self.untilDate = range.until
+    }
+
+    var range: HistoryRange {
+        HistoryRange(from: fromDate, until: untilDate)
+    }
+}
+
+// Rozsah dní, pro které má telefon historii cen aktiva bez mezer.
+struct HistoryRange: Equatable {
+    var from: Date
+    var until: Date
+}
+
 // Text „232.15“ → Decimal. Decimal.description píše vždy desetinnou tečku,
 // proto se čte s pevným nastavením en_US_POSIX (ne podle jazyka telefonu).
 private func decimal(from text: String) -> Decimal {

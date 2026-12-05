@@ -1,8 +1,8 @@
 import Foundation
 import SwiftData
 
-// Sklad tržních dat v telefonu (SwiftData): poslední ceny aktiv a kurzy ČNB.
-// MarketDataService z něj čte nejdřív a na server se ptá, jen když tu data chybí
+// Sklad tržních dat v telefonu (SwiftData): denní ceny aktiv (poslední i historie
+// pro grafy) a kurzy ČNB. MarketDataService z něj čte nejdřív a na server se ptá, jen když tu data chybí
 // nebo jsou stará. Pro celou aplikaci je jeden (shared); testy a náhledy si vytvoří
 // vlastní, jen v paměti.
 @MainActor
@@ -44,7 +44,7 @@ final class MarketDataCache {
     private static let storeURL = URL.cachesDirectory.appending(path: "MarketData.store")
 
     private static func openStore(_ configuration: ModelConfiguration) -> ModelContext? {
-        guard let container = try? ModelContainer(for: CachedPrice.self, CachedRate.self,
+        guard let container = try? ModelContainer(for: CachedPrice.self, CachedRate.self, CachedHistoryRange.self,
                                                   configurations: configuration) else { return nil }
         return ModelContext(container)
     }
@@ -60,41 +60,117 @@ final class MarketDataCache {
     // MARK: - Ceny
 
     // Poslední uložená cena každého z aktiv a kdy se na ni telefon naposledy ptal serveru.
+    // Pro každé aktivum se načte jen jeden řádek: v telefonu je i dlouhá historie cen
+    // a číst ji celou kvůli poslední ceně by bylo pomalé.
     func latestPrices(for assetIds: [Int]) -> [Int: (price: PricePoint, checkedAt: Date)] {
-        let descriptor = FetchDescriptor<CachedPrice>(
-            predicate: #Predicate { assetIds.contains($0.assetId) },
-            sortBy: [SortDescriptor(\.priceDate, order: .reverse)]
-        )
         var latest: [Int: (price: PricePoint, checkedAt: Date)] = [:]
-        // Řádky jsou od nejnovějšího dne, ke každému aktivu se vezme první.
-        for row in fetch(descriptor) where latest[row.assetId] == nil {
-            latest[row.assetId] = (row.pricePoint, row.checkedAt)
+        for assetId in assetIds {
+            var descriptor = FetchDescriptor<CachedPrice>(
+                predicate: #Predicate { $0.assetId == assetId },
+                sortBy: [SortDescriptor(\.priceDate, order: .reverse)]
+            )
+            descriptor.fetchLimit = 1
+            if let row = fetch(descriptor).first {
+                latest[assetId] = (row.pricePoint, row.checkedAt)
+            }
         }
         return latest
     }
 
-    // Uloží ceny ze serveru. Cena aktiva ve stejném dni se přepíše (během obchodního
-    // dne se mění), jinak přibude nový řádek.
+    // Uloží poslední ceny ze serveru. Cena aktiva ve stejném dni se přepíše (během
+    // obchodního dne se mění), jinak přibude nový řádek.
     func savePrices(_ prices: [PricePoint], checkedAt: Date) {
-        guard let context, !prices.isEmpty else { return }
-        let assetIds = prices.map(\.assetId)
-        let existing = fetch(FetchDescriptor<CachedPrice>(predicate: #Predicate { assetIds.contains($0.assetId) }))
+        upsert(prices, checkedAt: checkedAt)
+    }
+
+    // Uloží historii cen pro grafy. Na rozdíl od savePrices nemění, kdy se telefon
+    // naposledy ptal na poslední cenu – historie se čte jen z tabulky a ceny neobnovuje.
+    func saveHistory(_ prices: [PricePoint]) {
+        upsert(prices, checkedAt: nil)
+    }
+
+    // Denní ceny aktiv od daného dne, u každého aktiva od nejstaršího (pro grafy).
+    func history(for assetIds: [Int], from: Date) -> [Int: [PricePoint]] {
+        let descriptor = FetchDescriptor<CachedPrice>(
+            predicate: #Predicate { assetIds.contains($0.assetId) && $0.priceDate >= from },
+            sortBy: [SortDescriptor(\.priceDate)]
+        )
+        var history: [Int: [PricePoint]] = [:]
+        for row in fetch(descriptor) {
+            history[row.assetId, default: []].append(row.pricePoint)
+        }
+        return history
+    }
+
+    // Smaže ceny aktiv, která uživatel už nemá (telefon drží jen data jeho aktiv),
+    // i s jejich záznamem o historii.
+    func deletePrices(exceptFor assetIds: Set<Int>) {
+        let keep = Array(assetIds)
+        try? context?.delete(model: CachedPrice.self, where: #Predicate { !keep.contains($0.assetId) })
+        try? context?.delete(model: CachedHistoryRange.self, where: #Predicate { !keep.contains($0.assetId) })
+        save()
+    }
+
+    // Zapíše ceny: existující řádek (stejné aktivum a den) přepíše, chybějící přidá.
+    // checkedAt nil = u existujících řádků nechat původní čas, nové dostanou „nikdy“.
+    private func upsert(_ prices: [PricePoint], checkedAt: Date?) {
+        guard let context, let from = prices.map(\.priceDate).min() else { return }
+        let assetIds = Array(Set(prices.map(\.assetId)))
+        let existing = fetch(FetchDescriptor<CachedPrice>(
+            predicate: #Predicate { assetIds.contains($0.assetId) && $0.priceDate >= from }))
+        // Řádky podle klíče „aktivum|den“, aby se i v dlouhé historii daly rychle najít.
+        // Do slovníku se přidávají i nově vložené řádky – kdyby stejný den přišel
+        // dvakrát (z tabulky i od serverové funkce), platí ten pozdější.
+        var rows: [String: CachedPrice] = [:]
+        for row in existing {
+            rows[Self.key(row.assetId, row.priceDate)] = row
+        }
         for price in prices {
-            if let row = existing.first(where: { $0.assetId == price.assetId && $0.priceDate == price.priceDate }) {
+            let key = Self.key(price.assetId, price.priceDate)
+            if let row = rows[key] {
                 row.closePriceText = price.closePrice.description
-                row.checkedAt = checkedAt
+                if let checkedAt {
+                    row.checkedAt = checkedAt
+                }
             } else {
-                context.insert(CachedPrice(assetId: price.assetId, priceDate: price.priceDate,
-                                           closePrice: price.closePrice, checkedAt: checkedAt))
+                let row = CachedPrice(assetId: price.assetId, priceDate: price.priceDate,
+                                      closePrice: price.closePrice, checkedAt: checkedAt ?? .distantPast)
+                context.insert(row)
+                rows[key] = row
             }
         }
         save()
     }
 
-    // Smaže ceny aktiv, která uživatel už nemá (telefon drží jen data jeho aktiv).
-    func deletePrices(exceptFor assetIds: Set<Int>) {
-        let keep = Array(assetIds)
-        try? context?.delete(model: CachedPrice.self, where: #Predicate { !keep.contains($0.assetId) })
+    private static func key(_ assetId: Int, _ date: Date) -> String {
+        "\(assetId)|\(date.timeIntervalSince1970)"
+    }
+
+    // MARK: - Rozsah historie
+
+    // Od kdy do kdy má telefon historii cen jednotlivých aktiv bez mezer.
+    func historyRanges(for assetIds: [Int]) -> [Int: HistoryRange] {
+        let rows = fetch(FetchDescriptor<CachedHistoryRange>(predicate: #Predicate { assetIds.contains($0.assetId) }))
+        var ranges: [Int: HistoryRange] = [:]
+        for row in rows {
+            ranges[row.assetId] = row.range
+        }
+        return ranges
+    }
+
+    // Uloží nové rozsahy historie (přepíše dosavadní záznam aktiva).
+    func saveHistoryRanges(_ ranges: [Int: HistoryRange]) {
+        guard let context, !ranges.isEmpty else { return }
+        let assetIds = Array(ranges.keys)
+        let existing = fetch(FetchDescriptor<CachedHistoryRange>(predicate: #Predicate { assetIds.contains($0.assetId) }))
+        for (assetId, range) in ranges {
+            if let row = existing.first(where: { $0.assetId == assetId }) {
+                row.fromDate = range.from
+                row.untilDate = range.until
+            } else {
+                context.insert(CachedHistoryRange(assetId: assetId, range: range))
+            }
+        }
         save()
     }
 
@@ -159,6 +235,7 @@ final class MarketDataCache {
     func deleteAll() {
         try? context?.delete(model: CachedPrice.self)
         try? context?.delete(model: CachedRate.self)
+        try? context?.delete(model: CachedHistoryRange.self)
         save()
         ratesCheckedAt = nil
     }

@@ -58,8 +58,24 @@ enum DateOnly {
     }
 
     // „21. 10.“ – v seznamu transakcí, kde je rok v nadpisu měsíce.
-    static func dayAndMonth(_ date: Date) -> String {
-        date.formatted(Date.FormatStyle(timeZone: .gmt).day().month(.defaultDigits))
+    static func dayAndMonth(_ date: Date, locale: Locale = .current) -> String {
+        date.formatted(Date.FormatStyle(locale: locale, timeZone: .gmt).day().month(.defaultDigits))
+    }
+
+    // „Lis“ – zkrácený název měsíce pod sloupcem grafu, s velkým písmenem jako ve Figmě.
+    // Šablona „LLL“ dá samostatný tvar měsíce („lis“, anglicky „Nov“).
+    static func shortMonth(_ date: Date, locale: Locale = .current) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.timeZone = .gmt
+        formatter.setLocalizedDateFormatFromTemplate("LLL")
+        let text = formatter.string(from: date)
+        return text.prefix(1).uppercased(with: locale) + text.dropFirst()
+    }
+
+    // „2025“ – rok pod sloupcem grafu.
+    static func year(_ date: Date, locale: Locale = .current) -> String {
+        date.formatted(Date.FormatStyle(locale: locale, timeZone: .gmt).year())
     }
 
     // „Říjen 2026“ – nadpis měsíce. Šablona „yMMMM“ dá v češtině 1. pád („říjen“,

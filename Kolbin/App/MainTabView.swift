@@ -10,18 +10,31 @@ struct MainTabView: View {
     @State private var transactionService = TransactionService()
     @State private var marketDataService = MarketDataService()
 
+    // Vybraná záložka. Přehled ji mění odkazem „Vše“ u Moje účty (přepne na Portfolia).
+    @State private var selectedTab = Tab.overview
+
+    enum Tab {
+        case overview, portfolios, watchlist, news, more
+    }
+
     var body: some View {
-        TabView {
-            OverviewView()
+        // tag u každé záložky říká, která hodnota selectedTab k ní patří.
+        TabView(selection: $selectedTab) {
+            OverviewView(showPortfolios: { selectedTab = .portfolios })
                 .tabItem { Label("Přehled", systemImage: "house") }
+                .tag(Tab.overview)
             PortfoliosView()
                 .tabItem { Label("Portfolia", systemImage: "briefcase") }
+                .tag(Tab.portfolios)
             WatchlistView()
                 .tabItem { Label("Sledované", systemImage: "star") }
+                .tag(Tab.watchlist)
             NewsView()
                 .tabItem { Label("Novinky", systemImage: "newspaper") }
+                .tag(Tab.news)
             MoreView()
                 .tabItem { Label("Více", systemImage: "square.grid.2x2") }
+                .tag(Tab.more)
         }
         .environment(portfolioService)
         .environment(transactionService)

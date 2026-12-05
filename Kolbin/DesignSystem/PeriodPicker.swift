@@ -32,6 +32,7 @@ enum ChartPeriod: CaseIterable {
 //
 //     PeriodPicker(selection: $period)                   // na kartě
 //     PeriodPicker(selection: $period, surface: .brand)  // na ploše značky
+//     PeriodPicker(selection: $period, periods: [.month, .year])  // jen některá období
 struct PeriodPicker: View {
     enum Surface {
         case card   // Povrch=Karta – šedý podklad, vybrané období bílé se stínem
@@ -42,6 +43,8 @@ struct PeriodPicker: View {
     // přepínač ho jen čte a mění.
     @Binding var selection: ChartPeriod
     var surface: Surface = .card
+    // Která období přepínač nabízí (Přehled zatím bez 1D – přibude v kroku 4.3).
+    var periods: [ChartPeriod] = ChartPeriod.allCases
 
     // Jmenný prostor pro matchedGeometryEffect: díky němu SwiftUI pozná, že bílá
     // kapsle u starého a nového období je „ta samá“, a plynule ji přesune.
@@ -51,7 +54,7 @@ struct PeriodPicker: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            ForEach(ChartPeriod.allCases, id: \.self) { period in
+            ForEach(periods, id: \.self) { period in
                 segment(for: period)
             }
         }

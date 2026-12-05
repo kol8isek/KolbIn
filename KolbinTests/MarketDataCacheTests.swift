@@ -163,15 +163,99 @@ final class MarketDataCacheTests: XCTestCase {
         XCTAssertNil(service.loadError)
     }
 
+    // MARK: - Historie cen pro grafy
+
+    // Historie se čte od nejstarší ceny a její uložení nezmění, kdy se telefon naposledy
+    // ptal na poslední cenu (jinak by se kontrola cen zbytečně odkládala nebo opakovala).
+    func testHistoryIsStoredWithoutChangingPriceCheck() {
+        let cache = MarketDataCache(inMemory: true)
+        let checkedAt = Date(timeIntervalSince1970: 1_000)
+        cache.savePrices([PricePoint(assetId: 1, priceDate: day("2026-11-30"), closePrice: 110)], checkedAt: checkedAt)
+        cache.saveHistory([PricePoint(assetId: 1, priceDate: day("2026-11-27"), closePrice: 100),
+                           PricePoint(assetId: 1, priceDate: day("2026-11-30"), closePrice: 111),
+                           PricePoint(assetId: 2, priceDate: day("2026-11-27"), closePrice: 5)])
+
+        let history = cache.history(for: [1], from: day("2026-11-01"))
+        XCTAssertEqual(history[1]?.map(\.closePrice), [100, 111])
+        XCTAssertNil(history[2])
+        XCTAssertEqual(cache.latestPrices(for: [1])[1]?.checkedAt, checkedAt)
+    }
+
+    // Kdy se historie stahuje: nové aktivum, starší obchod, nebo mezera po dlouhé době.
+    func testHistoryFetchStarts() {
+        let recentFrom = day("2026-11-21")
+        let needed = [1: day("2026-01-03"), 2: day("2025-06-01"), 3: day("2026-03-01"), 4: day("2026-02-01")]
+        let ranges = [
+            2: HistoryRange(from: day("2026-01-01"), until: day("2026-12-05")),  // nový starší obchod
+            3: HistoryRange(from: day("2026-03-01"), until: day("2026-12-05")),  // úplná
+            4: HistoryRange(from: day("2026-02-01"), until: day("2026-10-15")),  // mezera
+        ]
+        let starts = MarketDataService.historyFetchStarts(neededFrom: needed, ranges: ranges, recentFrom: recentFrom)
+        XCTAssertEqual(starts, [1: day("2026-01-03"), 2: day("2025-06-01"), 4: day("2026-10-15")])
+    }
+
+    // Celá historie aktiva se stáhne jen jednou. Další načtení i obnovení stažením dolů
+    // ji jen prodlouží cenami za poslední dva týdny, které chodí s kontrolou cen.
+    func testHistoryIsDownloadedOnlyOnce() async {
+        let today = DateOnly.today
+        let rows = (0...60).map { daysAgo in
+            PricePoint(assetId: 8, priceDate: DateOnly.calendar.date(byAdding: .day, value: -daysAgo, to: today) ?? today,
+                       closePrice: Decimal(100 + daysAgo))
+        }
+        let provider = HistoryPriceProvider(rows: rows)
+        let service = MarketDataService(priceProvider: provider, cache: MarketDataCache(inMemory: true))
+        let buyDate = DateOnly.calendar.date(byAdding: .day, value: -40, to: today) ?? today
+        let buy = Transaction(id: 1, portfolioId: 1, assetId: 8, type: .buy, quantity: 1, pricePerUnit: 100,
+                              fee: 0, currency: "CZK", tradeDate: buyDate, externalId: nil,
+                              source: .manual, importedAt: nil, note: nil, createdAt: Date())
+
+        await service.load(for: [buy], assets: [:], includeHistory: true)
+        await service.load(for: [buy], assets: [:], includeHistory: true)
+        await service.load(for: [buy], assets: [:], force: true, includeHistory: true)
+
+        XCTAssertEqual(provider.recentCallCount, 2)
+        // Historie od týdne před nákupem, stažená jednou.
+        XCTAssertEqual(provider.historyStarts, [DateOnly.calendar.date(byAdding: .day, value: -47, to: today) ?? today])
+        XCTAssertEqual(service.history[8]?.count, 48)
+        XCTAssertEqual(service.history[8]?.last?.priceDate, today)
+        XCTAssertNil(service.loadError)
+    }
+
     // MARK: - Pomocné funkce
+
+    // Zdroj cen s danými řádky; počítá, kolikrát se aplikace ptala na poslední ceny
+    // a od kterého dne chtěla historii.
+    private final class HistoryPriceProvider: PriceProvider {
+        let rows: [PricePoint]
+        private(set) var recentCallCount = 0
+        private(set) var historyStarts: [Date] = []
+
+        init(rows: [PricePoint]) {
+            self.rows = rows
+        }
+
+        func recentPrices(for assetIds: [Int], since: Date) async throws -> [PricePoint] {
+            recentCallCount += 1
+            return rows.filter { assetIds.contains($0.assetId) && $0.priceDate >= since }
+        }
+
+        func priceHistory(for assetIds: [Int], from: Date) async throws -> [PricePoint] {
+            historyStarts.append(from)
+            return rows.filter { assetIds.contains($0.assetId) && $0.priceDate >= from }
+        }
+    }
 
     // Zdroj cen, který žádnou cenu nemá a počítá, kolikrát se ho aplikace zeptala.
     private final class EmptyPriceProvider: PriceProvider {
         private(set) var callCount = 0
 
-        func latestPrices(for assetIds: [Int]) async throws -> [Int: PricePoint] {
+        func recentPrices(for assetIds: [Int], since: Date) async throws -> [PricePoint] {
             callCount += 1
-            return [:]
+            return []
+        }
+
+        func priceHistory(for assetIds: [Int], from: Date) async throws -> [PricePoint] {
+            []
         }
     }
 

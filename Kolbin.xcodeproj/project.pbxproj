@@ -114,6 +114,11 @@
 		0A20000000000000000000A5 /* CoverWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000A5 /* CoverWindow.swift */; };
 		0A20000000000000000000A6 /* ConfirmPINView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000A6 /* ConfirmPINView.swift */; };
 		0A20000000000000000000A7 /* DiscardChangesDialog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000A7 /* DiscardChangesDialog.swift */; };
+		0A20000000000000000000A8 /* PortfolioHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000A8 /* PortfolioHistory.swift */; };
+		0A20000000000000000000A9 /* PortfolioHistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000A9 /* PortfolioHistoryTests.swift */; };
+		0A20000000000000000000AA /* ValueDotChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AA /* ValueDotChart.swift */; };
+		0A20000000000000000000AB /* OverviewHeroCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AB /* OverviewHeroCard.swift */; };
+		0A20000000000000000000AC /* AccountValueCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AC /* AccountValueCard.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -236,6 +241,11 @@
 		0A10000000000000000000A5 /* CoverWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverWindow.swift; sourceTree = "<group>"; };
 		0A10000000000000000000A6 /* ConfirmPINView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfirmPINView.swift; sourceTree = "<group>"; };
 		0A10000000000000000000A7 /* DiscardChangesDialog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscardChangesDialog.swift; sourceTree = "<group>"; };
+		0A10000000000000000000A8 /* PortfolioHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioHistory.swift; sourceTree = "<group>"; };
+		0A10000000000000000000A9 /* PortfolioHistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioHistoryTests.swift; sourceTree = "<group>"; };
+		0A10000000000000000000AA /* ValueDotChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ValueDotChart.swift; sourceTree = "<group>"; };
+		0A10000000000000000000AB /* OverviewHeroCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewHeroCard.swift; sourceTree = "<group>"; };
+		0A10000000000000000000AC /* AccountValueCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountValueCard.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -305,6 +315,7 @@
 				0A100000000000000000009D /* PositionTests.swift */,
 				0A10000000000000000000A1 /* MarketDataTests.swift */,
 				0A10000000000000000000A4 /* MarketDataCacheTests.swift */,
+				0A10000000000000000000A9 /* PortfolioHistoryTests.swift */,
 			);
 			path = KolbinTests;
 			sourceTree = "<group>";
@@ -387,6 +398,7 @@
 				0A100000000000000000009B /* PositionCalculator.swift */,
 				0A100000000000000000009C /* MarketDataService.swift */,
 				0A10000000000000000000A3 /* MarketDataCache.swift */,
+				0A10000000000000000000A8 /* PortfolioHistory.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -451,6 +463,9 @@
 			isa = PBXGroup;
 			children = (
 				0A1000000000000000000055 /* OverviewView.swift */,
+				0A10000000000000000000AA /* ValueDotChart.swift */,
+				0A10000000000000000000AB /* OverviewHeroCard.swift */,
+				0A10000000000000000000AC /* AccountValueCard.swift */,
 			);
 			path = Overview;
 			sourceTree = "<group>";
@@ -707,6 +722,10 @@
 				0A20000000000000000000A5 /* CoverWindow.swift in Sources */,
 				0A20000000000000000000A6 /* ConfirmPINView.swift in Sources */,
 				0A20000000000000000000A7 /* DiscardChangesDialog.swift in Sources */,
+				0A20000000000000000000A8 /* PortfolioHistory.swift in Sources */,
+				0A20000000000000000000AA /* ValueDotChart.swift in Sources */,
+				0A20000000000000000000AB /* OverviewHeroCard.swift in Sources */,
+				0A20000000000000000000AC /* AccountValueCard.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -725,6 +744,7 @@
 				0A200000000000000000009D /* PositionTests.swift in Sources */,
 				0A20000000000000000000A1 /* MarketDataTests.swift in Sources */,
 				0A20000000000000000000A4 /* MarketDataCacheTests.swift in Sources */,
+				0A20000000000000000000A9 /* PortfolioHistoryTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

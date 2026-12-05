@@ -5,8 +5,11 @@ import Supabase
 // Zdroj cen. Je schovaný za protokol, aby šel vyměnit (jiná tabulka, jiné rozhraní,
 // ukázková data) bez úprav obrazovek a výpočtů.
 protocol PriceProvider {
-    // Poslední známá denní cena každého z aktiv. Aktivum bez ceny ve výsledku chybí.
-    func latestPrices(for assetIds: [Int]) async throws -> [Int: PricePoint]
+    // Denní ceny aktiv od daného dne do dneška (poslední z nich je aktuální cena).
+    // Zastaralé poslední ceny nejdřív obnoví. Aktivum bez cen ve výsledku chybí.
+    func recentPrices(for assetIds: [Int], since: Date) async throws -> [PricePoint]
+    // Uložená historie denních cen od daného dne (pro grafy). Nic neobnovuje.
+    func priceHistory(for assetIds: [Int], from: Date) async throws -> [PricePoint]
 }
 
 // Ceny ze společné mezipaměti na serveru (tabulka price_history), kterou plní
@@ -14,33 +17,40 @@ protocol PriceProvider {
 // funkce se volá jen pro aktiva, jejichž cena chybí, je testovací, nebo ji server
 // naposledy stáhl před víc než 15 minutami.
 struct SupabasePriceProvider: PriceProvider {
-    // Jak daleko do minulosti se hledá poslední cena (přes víkendy a svátky).
-    private let lookbackDays = 14
     // Jak dlouho je cena čerstvá (stejně jako ve funkci prices).
     static let freshMinutes: Double = 15
     // Kolik aktiv vezme funkce prices najednou (tam MAX_ASSETS).
     private let maxAssetsPerRequest = 50
 
-    func latestPrices(for assetIds: [Int]) async throws -> [Int: PricePoint] {
-        guard !assetIds.isEmpty else { return [:] }
-        var latest = try await pricesFromTable(for: assetIds)
+    func recentPrices(for assetIds: [Int], since: Date) async throws -> [PricePoint] {
+        guard !assetIds.isEmpty else { return [] }
+        var rows = try await pricesFromTable(for: assetIds, from: since)
+        // Poslední cena každého aktiva (řádky jsou od nejstaršího, vyhraje poslední).
+        var latest: [Int: PricePoint] = [:]
+        for row in rows {
+            latest[row.assetId] = row
+        }
 
         let now = Date()
         let staleIds = assetIds.filter { Self.needsUpdate(latest[$0], now: now) }
-        guard !staleIds.isEmpty else { return latest }
+        guard !staleIds.isEmpty else { return rows }
 
         do {
             for start in stride(from: 0, to: staleIds.count, by: maxAssetsPerRequest) {
                 let batch = Array(staleIds.dropFirst(start).prefix(maxAssetsPerRequest))
-                for price in try await pricesFromServer(for: batch) {
-                    latest[price.assetId] = price
-                }
+                // Ceny od funkce jsou na konci, takže v telefonu přepíšou starší cenu téhož dne.
+                rows += try await pricesFromServer(for: batch)
             }
         } catch where !error.isCancellation {
             // Server ceny neobnovil (výpadek EODHD, vyčerpaný limit): zůstanou ceny
             // z tabulky, které už aplikace má. Zrušené načítání se předá dál.
         }
-        return latest
+        return rows
+    }
+
+    func priceHistory(for assetIds: [Int], from: Date) async throws -> [PricePoint] {
+        guard !assetIds.isEmpty else { return [] }
+        return try await pricesFromTable(for: assetIds, from: from)
     }
 
     // Potřebuje cena obnovit? Ano, když chybí, je testovací, nebo ji server stáhl
@@ -51,22 +61,27 @@ struct SupabasePriceProvider: PriceProvider {
         return price.source == "test" || (price.fetchedAt ?? .distantPast) < freshSince
     }
 
-    // Poslední cena každého aktiva z tabulky – jeden dotaz pro všechna aktiva.
-    private func pricesFromTable(for assetIds: [Int]) async throws -> [Int: PricePoint] {
-        let since = DateOnly.calendar.date(byAdding: .day, value: -lookbackDays, to: DateOnly.today) ?? DateOnly.today
-        let rows: [PricePoint] = try await supabase.from("price_history")
-            .select("id_asset, price_date, close_price, fetched_at, source")
-            .in("id_asset", values: assetIds)
-            .gte("price_date", value: DateOnly.string(from: since))
-            .order("price_date", ascending: false)
-            .execute()
-            .value
-        // Ke každému aktivu první (tedy nejnovější) cena.
-        var latest: [Int: PricePoint] = [:]
-        for row in rows where latest[row.assetId] == nil {
-            latest[row.assetId] = row
+    // Ceny aktiv z tabulky od daného dne, od nejstaršího – jeden dotaz pro všechna aktiva.
+    // Server vrací nejvýš 1000 řádků najednou, proto se čte po stránkách, dokud
+    // nepřijde neúplná stránka (rok historie jedné akcie je asi 250 řádků).
+    private func pricesFromTable(for assetIds: [Int], from: Date) async throws -> [PricePoint] {
+        let pageSize = 1000
+        var all: [PricePoint] = []
+        while true {
+            let page: [PricePoint] = try await supabase.from("price_history")
+                .select("id_asset, price_date, close_price, fetched_at, source")
+                .in("id_asset", values: assetIds)
+                .gte("price_date", value: DateOnly.string(from: from))
+                .order("price_date")
+                .order("id_asset")
+                .range(from: all.count, to: all.count + pageSize - 1)
+                .execute()
+                .value
+            all += page
+            if page.count < pageSize {
+                return all
+            }
         }
-        return latest
     }
 
     // Serverová funkce prices stáhne chybějící ceny z EODHD a vrátí poslední ceny.
@@ -82,7 +97,8 @@ struct SupabasePriceProvider: PriceProvider {
     }
 }
 
-// Tržní data pro výpočty: poslední ceny aktiv a kurzy ČNB.
+// Tržní data pro výpočty: poslední ceny aktiv, kurzy ČNB a pro grafy na Přehledu
+// i historie cen.
 //
 // Odkud se berou (krok 3.3):
 //   1. z telefonu (MarketDataCache) – hned a bez sítě, takže se obrazovka ukáže okamžitě,
@@ -90,11 +106,17 @@ struct SupabasePriceProvider: PriceProvider {
 //      které v telefonu chybí (nejvýš jednou za hodinu se zkontrolují nové),
 //   3. ze serverové funkce prices – rozhoduje SupabasePriceProvider, když chybí i na serveru.
 // Opakované otevření obrazovky do 15 minut tak na server nic neposílá.
+//
+// Historie cen (krok 4.1): s každou kontrolou cen přijdou ceny za poslední dva týdny,
+// takže se historie v telefonu sama prodlužuje. Celá historie aktiva od prvního obchodu
+// se stahuje jen jednou (třetí dotaz), stejně jako mezera po delší době bez otevření aplikace.
 @MainActor
 @Observable
 final class MarketDataService {
     private(set) var prices: [Int: PricePoint] = [:]
     private(set) var converter = CurrencyConverter(rates: [])
+    // Historie denních cen aktiv od nejstarší (jen když ji obrazovka chtěla – Přehled).
+    private(set) var history: [Int: [PricePoint]] = [:]
     var loadError: String?
 
     // Kolik načítání ze serveru právě běží. Nové může začít, než předchozí skončí,
@@ -113,6 +135,8 @@ final class MarketDataService {
 
     // Jak často se kontrolují nové kurzy ČNB (vyhlašují se jednou denně).
     static let ratesCheckInterval: TimeInterval = 60 * 60
+    // Za kolik posledních dní přicházejí ceny s každou kontrolou (přes víkendy a svátky).
+    static let recentDays = 14
 
     // cache nil = společný sklad v telefonu (testy si předají vlastní, jen v paměti).
     init(priceProvider: PriceProvider = SupabasePriceProvider(), cache: MarketDataCache? = nil) {
@@ -121,20 +145,28 @@ final class MarketDataService {
     }
 
     // Služba rovnou s daty, bez serveru – pro náhledy (#Preview).
-    init(prices: [PricePoint], rates: [ExchangeRate]) {
+    // prices: poslední cena každého aktiva, history: starší ceny pro grafy.
+    init(prices: [PricePoint], rates: [ExchangeRate], history: [PricePoint] = []) {
         self.priceProvider = SupabasePriceProvider()
         self.cache = MarketDataCache(inMemory: true)
         self.prices = Dictionary(uniqueKeysWithValues: prices.map { ($0.assetId, $0) })
+        self.history = Dictionary(grouping: (history + prices).sorted { $0.priceDate < $1.priceDate }, by: \.assetId)
         self.converter = CurrencyConverter(rates: rates)
         // Data musí být i ve skladu: load() čte z něj a prázdný sklad by je přepsal.
         cache.savePrices(prices, checkedAt: Date())
+        cache.saveHistory(history)
         cache.saveRates(rates)
         cache.ratesCheckedAt = Date()
+        // Historie je „úplná“, aby se náhled nepokoušel stahovat ji ze serveru.
+        let fullRange = HistoryRange(from: .distantPast, until: DateOnly.today)
+        cache.saveHistoryRanges(Dictionary(uniqueKeysWithValues: prices.map { ($0.assetId, fullRange) }))
     }
 
     // Načte ceny aktiv a kurzy měn pro všechny transakce uživatele.
     // force: obnovení stažením dolů – zeptá se serveru i na data, která telefon má čerstvá.
-    func load(for transactions: [Transaction], assets: [Int: Asset], force: Bool = false) async {
+    // includeHistory: i historie cen pro grafy (Přehled); ostatní obrazovky ji nepotřebují.
+    func load(for transactions: [Transaction], assets: [Int: Asset], force: Bool = false,
+              includeHistory: Bool = false) async {
         let assetIds = Array(Set(transactions.compactMap(\.assetId))).sorted()
         // Kurzy měn transakcí a měn aktiv; koruny se nepřepočítávají a setiny měn
         // (GBX – pence) se počítají přes hlavní měnu (GBP).
@@ -144,13 +176,20 @@ final class MarketDataService {
         let currencyList = Array(currencies)
         guard let firstTrade = transactions.map(\.tradeDate).min() else { return }
         let ratesFrom = Self.firstNeededRateDate(firstTrade: firstTrade)
+        // Od kdy potřebuje graf historii cen kterého aktiva (prázdné = historii nenačítat).
+        let historyNeeded = includeHistory ? Self.historyStartDates(for: transactions) : [:]
 
         // 1. Telefon: ukázat hned, co je uložené. Ceny aktiv, která už uživatel nemá, pryč.
         cache.deletePrices(exceptFor: Set(assetIds))
         showCached(assetIds: assetIds, currencies: currencyList, ratesFrom: ratesFrom)
+        if includeHistory {
+            showHistory(historyNeeded)
+        }
 
         // 2. Co chybí nebo je staré, se doptá serveru.
         let now = Date()
+        let today = DateOnly.today
+        let recentFrom = DateOnly.calendar.date(byAdding: .day, value: -Self.recentDays, to: today) ?? today
         loadError = nil
         let cachedPrices = cache.latestPrices(for: assetIds)
         let staleIds = force ? assetIds : assetIds.filter { id in
@@ -167,27 +206,38 @@ final class MarketDataService {
                                                   coverage: coverage,
                                                   fetchedFrom: force ? [:] : ratesFetchedFrom,
                                                   checkedAt: force ? nil : cache.ratesCheckedAt, now: now)
-        guard !staleIds.isEmpty || ratesFetchFrom != nil else { return }
+        let needsPricesOrRates = !staleIds.isEmpty || ratesFetchFrom != nil
+        guard needsPricesOrRates || includeHistory else { return }
 
         runningLoads += 1
         defer { runningLoads -= 1 }
         do {
-            async let loadedPrices = fetchPrices(staleIds)
-            async let loadedRates = Self.exchangeRates(for: currencyList, from: ratesFetchFrom)
-            let newPrices = try await loadedPrices
-            let newRates = try await loadedRates
-            cache.savePrices(Array(newPrices.values), checkedAt: now)
-            for id in staleIds {
-                pricesAskedAt[id] = now
-            }
-            if let ratesFetchFrom {
-                cache.saveRates(newRates)
-                cache.ratesCheckedAt = now
-                for currency in currencies {
-                    ratesFetchedFrom[currency] = min(ratesFetchedFrom[currency] ?? ratesFetchFrom, ratesFetchFrom)
+            if needsPricesOrRates {
+                async let loadedPrices = fetchRecentPrices(staleIds, since: recentFrom)
+                async let loadedRates = Self.exchangeRates(for: currencyList, from: ratesFetchFrom)
+                let newPrices = try await loadedPrices
+                let newRates = try await loadedRates
+                cache.savePrices(newPrices, checkedAt: now)
+                // Ceny za poslední dva týdny navazují na historii v telefonu – ta je teď
+                // úplná až do dneška (pokud mezera nebyla delší než dva týdny).
+                extendHistoryRanges(for: staleIds, recentFrom: recentFrom, today: today)
+                for id in staleIds {
+                    pricesAskedAt[id] = now
                 }
+                if let ratesFetchFrom {
+                    cache.saveRates(newRates)
+                    cache.ratesCheckedAt = now
+                    for currency in currencies {
+                        ratesFetchedFrom[currency] = min(ratesFetchedFrom[currency] ?? ratesFetchFrom, ratesFetchFrom)
+                    }
+                }
+                showCached(assetIds: assetIds, currencies: currencyList, ratesFrom: ratesFrom)
             }
-            showCached(assetIds: assetIds, currencies: currencyList, ratesFrom: ratesFrom)
+            // Historie až po cenách: u nového aktiva ji funkce prices teprve uloží na server.
+            if includeHistory {
+                try await fetchMissingHistory(historyNeeded, recentFrom: recentFrom, today: today)
+                showHistory(historyNeeded)
+            }
         } catch where error.isCancellation || Task.isCancelled {
             // Zrušené načítání není chyba – zůstanou data z telefonu.
         } catch {
@@ -203,9 +253,50 @@ final class MarketDataService {
         converter = CurrencyConverter(rates: cache.rates(for: currencies, from: ratesFrom))
     }
 
-    private func fetchPrices(_ assetIds: [Int]) async throws -> [Int: PricePoint] {
-        guard !assetIds.isEmpty else { return [:] }
-        return try await priceProvider.latestPrices(for: assetIds)
+    // Historie cen z telefonu do paměti, každé aktivum od nejstarší ceny.
+    private func showHistory(_ neededFrom: [Int: Date]) {
+        guard let from = neededFrom.values.min() else {
+            history = [:]
+            return
+        }
+        history = cache.history(for: Array(neededFrom.keys), from: from)
+    }
+
+    private func fetchRecentPrices(_ assetIds: [Int], since: Date) async throws -> [PricePoint] {
+        guard !assetIds.isEmpty else { return [] }
+        return try await priceProvider.recentPrices(for: assetIds, since: since)
+    }
+
+    // MARK: - Historie cen pro grafy
+
+    // Stáhne historii, která v telefonu chybí – jedním dotazem pro všechna taková aktiva.
+    private func fetchMissingHistory(_ neededFrom: [Int: Date], recentFrom: Date, today: Date) async throws {
+        // Jen aktiva, která už mají cenu. Bez ceny nemá historii ani server (stáhne ji
+        // funkce prices s první cenou) a zkusí se to znovu při příští kontrole.
+        let priced = Set(cache.latestPrices(for: Array(neededFrom.keys)).keys)
+        let needed = neededFrom.filter { priced.contains($0.key) }
+        let ranges = cache.historyRanges(for: Array(needed.keys))
+        let starts = Self.historyFetchStarts(neededFrom: needed, ranges: ranges, recentFrom: recentFrom)
+        guard let from = starts.values.min() else { return }
+
+        let rows = try await priceProvider.priceHistory(for: Array(starts.keys).sorted(), from: from)
+        cache.saveHistory(rows)
+        // Historie těch aktiv je teď v telefonu od prvního potřebného dne až do dneška.
+        var updated: [Int: HistoryRange] = [:]
+        for (assetId, start) in starts {
+            updated[assetId] = HistoryRange(from: min(ranges[assetId]?.from ?? start, start), until: today)
+        }
+        cache.saveHistoryRanges(updated)
+    }
+
+    // Po kontrole cen: aktiva, jejichž historie končí nejvýš dva týdny zpátky, ji mají
+    // díky cenám za poslední dva týdny úplnou až do dneška.
+    private func extendHistoryRanges(for assetIds: [Int], recentFrom: Date, today: Date) {
+        var extended: [Int: HistoryRange] = [:]
+        for (assetId, range) in cache.historyRanges(for: assetIds) where range.until >= recentFrom {
+            extended[assetId] = HistoryRange(from: range.from, until: today)
+        }
+        cache.saveHistoryRanges(extended)
     }
 
     // MARK: - Kurz pro formulář transakce
@@ -248,6 +339,36 @@ final class MarketDataService {
     static func needsPriceCheck(checkedAt: Date?, now: Date) -> Bool {
         guard let checkedAt else { return true }
         return now.timeIntervalSince(checkedAt) >= SupabasePriceProvider.freshMinutes * 60
+    }
+
+    // Od kdy potřebuje graf historii cen každého aktiva: týden před jeho prvním obchodem,
+    // aby i den nákupu (třeba o víkendu) měl předchozí cenu.
+    static func historyStartDates(for transactions: [Transaction]) -> [Int: Date] {
+        var firstTrades: [Int: Date] = [:]
+        for transaction in transactions {
+            guard let assetId = transaction.assetId else { continue }
+            firstTrades[assetId] = min(firstTrades[assetId] ?? transaction.tradeDate, transaction.tradeDate)
+        }
+        return firstTrades.mapValues { DateOnly.calendar.date(byAdding: .day, value: -7, to: $0) ?? $0 }
+    }
+
+    // Od kdy stáhnout historii cen kterého aktiva (prázdný slovník = nic nestahovat).
+    //   - historie v telefonu chybí, nebo začíná později, než je potřeba → od potřebného dne,
+    //   - historie končí dřív než ceny za poslední dva týdny (aplikace byla dlouho
+    //     zavřená) → mezeru od posledního doplněného dne.
+    static func historyFetchStarts(neededFrom: [Int: Date], ranges: [Int: HistoryRange],
+                                   recentFrom: Date) -> [Int: Date] {
+        var starts: [Int: Date] = [:]
+        for (assetId, needed) in neededFrom {
+            if let range = ranges[assetId], range.from <= needed {
+                if range.until < recentFrom {
+                    starts[assetId] = range.until
+                }
+            } else {
+                starts[assetId] = needed
+            }
+        }
+        return starts
     }
 
     // Od kdy stáhnout kurzy ze serveru, nebo nil, když telefon má, co potřebuje.

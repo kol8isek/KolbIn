@@ -62,6 +62,12 @@ struct PortfolioSummary {
         return unrealizedProfit / investedWithValue
     }
 
+    // Celkový zisk od začátku: nerealizovaný + realizovaný + dividendy − poplatky.
+    // Z jeho změny se počítá zisk za období na Přehledu (PortfolioHistory).
+    var totalProfit: Decimal {
+        unrealizedProfit + realizedProfit + dividends - fees
+    }
+
     // Pozice, u kterých chybí cena (nejsou v hodnotě účtu).
     var positionsWithoutPrice: [Position] {
         positions.filter { $0.price == nil }

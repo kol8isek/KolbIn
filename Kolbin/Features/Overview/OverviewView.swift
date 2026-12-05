@@ -1,12 +1,29 @@
 import SwiftUI
 
-// Záložka Přehled. Celá obrazovka vznikne v kroku 4.1, zatím je tu jen hledací pole
-// pod nadpisem jako ve Figmě. Klepnutím na pole začne hledání: systém ukáže Zrušit
-// a místo obsahu Přehledu se zobrazí výsledky hledání aktiv.
+// Záložka Přehled podle Figmy: celková hodnota všech účtů se ziskem a grafem za zvolené
+// období, rychlá akce Transakce, karty Moje účty a Dnešní pohyby. Hledací pole pod
+// nadpisem hledá aktiva: klepnutím na pole začne hledání, systém ukáže Zrušit a místo
+// obsahu Přehledu výsledky. Stažením dolů se načtou znovu účty, transakce, ceny i kurzy.
+// Složení portfolia (krok 4.4), Novinky (6.1), zvonek s upozorněními a další rychlé
+// akce (5.2, 7.2, 7.3) přibudou v dalších krocích.
 struct OverviewView: View {
+    // Klepnutí na „Vše“ u Moje účty přepne na záložku Portfolia (přepíná MainTabView).
+    var showPortfolios: () -> Void = {}
+
+    @Environment(PortfolioService.self) private var portfolioService
+    @Environment(TransactionService.self) private var transactionService
+    @Environment(MarketDataService.self) private var marketData
+    @Environment(\.locale) private var locale
+
     @State private var searchText = ""
     // Je hledání aktivní (pole má kurzor nebo jsou vidět výsledky)?
     @State private var isSearching = false
+    // Období grafu; výchozí rok jako ve Figmě.
+    @State private var period: ChartPeriod = .year
+    @State private var isAddingTransaction = false
+
+    // Kolik nejvíc pozic ukáže Dnešní pohyby.
+    private let movesCount = 5
 
     var body: some View {
         NavigationStack {
@@ -14,7 +31,7 @@ struct OverviewView: View {
                 if isSearching {
                     AssetSearchResultsView(query: searchText)
                 } else {
-                    ComingSoonView(title: "Přehled", systemImage: "house", step: "4.1")
+                    content
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -28,15 +45,323 @@ struct OverviewView: View {
             // Tickery a ISINy by klávesnice opravovala a psala s velkým písmenem na začátku.
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
-            // Klepnutí na výsledek (NavigationLink(value:)) otevře Detail aktiva.
+            // Klepnutí na výsledek hledání nebo na pozici (NavigationLink(value:)) otevře Detail aktiva.
             .navigationDestination(for: Asset.self) { asset in
                 AssetDetailView(asset: asset)
             }
+            // Klepnutí na kartu v Moje účty otevře Detail účtu.
+            .navigationDestination(for: Portfolio.self) { portfolio in
+                PortfolioDetailView(portfolioId: portfolio.id)
+            }
+            .sheet(isPresented: $isAddingTransaction) {
+                // S jediným účtem je rovnou vybraný, jinak ho uživatel vybere ve formuláři.
+                let portfolios = portfolioService.portfolios
+                TransactionFormView(transaction: nil, asset: nil,
+                                    portfolioId: portfolios.count == 1 ? portfolios.first?.id : nil)
+            }
+            // Účty a transakce se načtou při prvním otevření. Dva .task běží souběžně.
+            .task {
+                if !portfolioService.hasLoaded {
+                    await portfolioService.load()
+                }
+            }
+            .task {
+                if !transactionService.hasLoaded {
+                    await transactionService.load()
+                }
+            }
+            // Ceny, kurzy a historie cen pro graf po každé změně transakcí.
+            .task(id: transactionService.transactions) {
+                await marketData.load(for: transactionService.transactions, assets: transactionService.assets,
+                                      includeHistory: true)
+            }
         }
+    }
+
+    // Načítání, chyba, prázdný Přehled, nebo Přehled s čísly.
+    @ViewBuilder private var content: some View {
+        if transactionService.hasLoaded && portfolioService.hasLoaded {
+            if transactionService.transactions.isEmpty {
+                emptyState
+            } else {
+                dashboard
+            }
+        } else if let loadError = transactionService.loadError ?? portfolioService.loadError {
+            ContentUnavailableView {
+                Label("Přehled se nepodařilo načíst", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(loadError)
+            } actions: {
+                Button("Zkusit znovu") {
+                    Task { await reload() }
+                }
+                .buttonStyle(AppButtonStyle(.secondary))
+                .frame(maxWidth: 240)
+            }
+        } else {
+            ProgressView()
+        }
+    }
+
+    // Bez transakcí není co ukázat: nabídne zápis prvního nákupu, nebo založení účtu.
+    private var emptyState: some View {
+        let hasPortfolios = !portfolioService.portfolios.isEmpty
+        return ContentUnavailableView {
+            Label("Zatím tu nic není", systemImage: "chart.bar")
+        } description: {
+            Text(hasPortfolios
+                 ? "Zapište svůj první nákup. Přehled pak ukáže hodnotu a zisk všech účtů."
+                 : "Přidejte účet u brokera a zapište do něj své nákupy. Přehled pak ukáže hodnotu a zisk všech účtů.")
+        } actions: {
+            Button(hasPortfolios ? "Zapsat transakci" : "Přidat účet") {
+                if hasPortfolios {
+                    isAddingTransaction = true
+                } else {
+                    showPortfolios()
+                }
+            }
+            .buttonStyle(AppButtonStyle(.primary))
+            .frame(maxWidth: 240)
+        }
+    }
+
+    // MARK: - Přehled s čísly
+
+    private var dashboard: some View {
+        let today = DateOnly.today
+        let transactions = transactionService.transactions
+        let firstTrade = transactions.map(\.tradeDate).min() ?? today
+        // Souhrn každého účtu dnes a všech účtů dohromady (stejně jako na Portfoliích).
+        let summaries = PositionCalculator.summaries(transactions: transactions, assets: transactionService.assets,
+                                                     prices: marketData.prices, converter: marketData.converter)
+        let total = PositionCalculator.combined(Array(summaries.values))
+        // Graf a zisk za zvolené období.
+        let columns = PortfolioHistory.columns(for: period, firstTrade: firstTrade, today: today)
+        let performance = PortfolioHistory.performance(
+            start: PortfolioHistory.startDate(for: period, firstTrade: firstTrade, today: today),
+            columns: columns.dates, transactions: transactions, assets: transactionService.assets,
+            latest: marketData.prices, history: marketData.history, converter: marketData.converter)
+        let isWaiting = isWaitingForPrices(total)
+
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 12) {
+                    // „Sobota 5. prosince“ – ve Figmě je datum nad nadpisem.
+                    Text(todayTitle)
+                        .textStyle(.descriptionRegular)
+                        .foregroundStyle(Color(.textSecondary))
+
+                    OverviewHeroCard(value: total.value, performance: performance, step: columns.step,
+                                     period: $period, isWaiting: isWaiting)
+
+                    if !isWaiting, let notice = incompleteNotice(total) {
+                        Label(notice, systemImage: "exclamationmark.triangle.fill")
+                            .textStyle(.descriptionRegular)
+                            .foregroundStyle(Color(.textSecondary))
+                    }
+                }
+
+                if !portfolioService.portfolios.isEmpty {
+                    quickActions
+                    accountsSection(summaries: summaries, today: today, isWaiting: isWaiting)
+                }
+
+                movesSection(summaries: summaries)
+            }
+            .padding(.horizontal, Spacing.screenPadding)
+            .padding(.bottom, 24)
+        }
+        .refreshable {
+            // Vlastní úloha (Task): SwiftUI obnovení stažením někdy přeruší a s ním by se
+            // zrušily i rozběhnuté dotazy na server.
+            await Task { await reload() }.value
+        }
+    }
+
+    // Rychlé akce pod grafem. Zatím jen Transakce; Import, Upozornění a Daně přibudou
+    // v krocích 7.3, 5.2 a 7.2.
+    private var quickActions: some View {
+        HStack(spacing: 0) {
+            QuickActionButton(title: "Transakce", systemImage: "plus") {
+                isAddingTransaction = true
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    // MARK: - Moje účty
+
+    // Karty účtů vedle sebe, posouvají se do strany. Klepnutí otevře Detail účtu,
+    // „Vše“ přepne na záložku Portfolia.
+    private func accountsSection(summaries: [Int: PortfolioSummary], today: Date, isWaiting: Bool) -> some View {
+        let portfolios = portfolioService.portfolios
+        let yearStart = PortfolioHistory.startDate(for: .year, firstTrade: today, today: today)
+        let weeks = PortfolioHistory.yearWeeks(today: today)
+
+        return VStack(alignment: .leading, spacing: 4) {
+            SectionHeader(title: "Moje účty", actionTitle: "Vše (\(portfolios.count.formatted()))",
+                          action: showPortfolios)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 12) {
+                    ForEach(portfolios) { portfolio in
+                        // Hodnota účtu po týdnech a zisk za poslední rok jen z transakcí tohoto účtu.
+                        let year = PortfolioHistory.performance(
+                            start: yearStart, columns: weeks,
+                            transactions: transactionService.transactions(inPortfolio: portfolio.id),
+                            assets: transactionService.assets, latest: marketData.prices,
+                            history: marketData.history, converter: marketData.converter)
+                        NavigationLink(value: portfolio) {
+                            AccountValueCard(portfolio: portfolio, broker: portfolioService.broker(for: portfolio),
+                                             value: summaries[portfolio.id]?.value, points: year.points,
+                                             yearPercent: year.percent, isWaiting: isWaiting)
+                        }
+                        .buttonStyle(PressableButtonStyle())
+                    }
+                }
+                // Okraje uvnitř posouvané plochy: karty začínají zarovnané s obsahem,
+                // ale při posouvání dojedou až k okraji obrazovky. Svisle místo pro stín.
+                .padding(.horizontal, Spacing.screenPadding)
+                .padding(.vertical, 8)
+            }
+            .padding(.horizontal, -Spacing.screenPadding)
+        }
+    }
+
+    // MARK: - Dnešní pohyby
+
+    // Pozice, jejichž cena se za poslední obchodní den změnila nejvíc (nahoru i dolů).
+    @ViewBuilder private func movesSection(summaries: [Int: PortfolioSummary]) -> some View {
+        let moves = dailyMoves(summaries: summaries)
+        if !moves.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeader(title: "Dnešní pohyby")
+
+                Card(padding: 0, spacing: 0) {
+                    ForEach(moves) { move in
+                        NavigationLink(value: move.position.asset) {
+                            AssetRow(ticker: move.position.asset.displaySymbol,
+                                     name: move.position.asset.name,
+                                     detail: move.detail,
+                                     value: move.position.value,
+                                     currencyCode: "CZK",
+                                     change: move.change)
+                        }
+                        .buttonStyle(PressableButtonStyle())
+
+                        if move.id != moves.last?.id {
+                            RowDivider(leading: 72)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Držené pozice všech účtů se změnou ceny za poslední obchodní den, seřazené podle
+    // velikosti změny. Stejné aktivum ve dvou účtech je tu dvakrát (jako ve Figmě
+    // „8 ks · Trading 212“).
+    private func dailyMoves(summaries: [Int: PortfolioSummary]) -> [DailyMove] {
+        var moves: [DailyMove] = []
+        for portfolio in portfolioService.portfolios {
+            for position in summaries[portfolio.id]?.positions ?? [] where position.quantity > 0 {
+                guard let price = position.price,
+                      let change = PortfolioHistory.dailyChange(latest: price,
+                                                                history: marketData.history[position.asset.id] ?? [])
+                else { continue }
+                let quantity = position.quantity.formatted(.number.precision(.fractionLength(0...8)).locale(locale))
+                moves.append(DailyMove(id: "\(portfolio.id)-\(position.asset.id)", position: position,
+                                       detail: "\(quantity) \(position.asset.quantityUnit) · \(portfolio.name)",
+                                       change: change))
+            }
+        }
+        return Array(moves.sorted { abs($0.change) > abs($1.change) }.prefix(movesCount))
+    }
+
+    // MARK: - Pomocné funkce
+
+    // „Sobota 5. prosince“ podle nastavení telefonu, s velkým písmenem na začátku.
+    private var todayTitle: String {
+        let text = Date().formatted(Date.FormatStyle(locale: locale).weekday(.wide).day().month(.wide))
+        return text.prefix(1).uppercased(with: locale) + text.dropFirst()
+    }
+
+    // Při prvním načítání ještě chybí ceny nebo kurzy a čísla by byla jen částečná.
+    private func isWaitingForPrices(_ summary: PortfolioSummary) -> Bool {
+        marketData.isLoading && (!summary.positionsWithoutPrice.isEmpty || !summary.missingRates.isEmpty)
+    }
+
+    // Upozornění pod grafem, když čísla nejsou úplná, jinak nil.
+    private func incompleteNotice(_ total: PortfolioSummary) -> String? {
+        if let loadError = marketData.loadError {
+            return loadError
+        }
+        if !total.positionsWithoutPrice.isEmpty || !total.missingRates.isEmpty {
+            return "Některé ceny nebo kurzy chybí, součet není úplný. Podrobnosti jsou v detailu účtu."
+        }
+        return nil
+    }
+
+    // Načte znovu účty, transakce a s nimi ceny, kurzy i historii. force: zeptat se
+    // serveru i na ceny a kurzy, které má telefon čerstvé.
+    private func reload() async {
+        await portfolioService.load()
+        await transactionService.load()
+        await marketData.load(for: transactionService.transactions, assets: transactionService.assets,
+                              force: true, includeHistory: true)
     }
 }
 
-#Preview {
+// Jeden řádek Dnešních pohybů: pozice v jednom účtu a změna ceny za den.
+private struct DailyMove: Identifiable {
+    let id: String            // účet a aktivum, např. „3-14“
+    let position: Position
+    let detail: String        // „8 ks · Trading 212“
+    let change: Decimal       // 0,032 = 3,2 %
+}
+
+// Rychlá akce pod grafem: kulaté tlačítko s ikonou a popisek pod ním (Figma).
+private struct QuickActionButton: View {
+    let title: String
+    let systemImage: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                Image(systemName: systemImage)
+                    .iconFont(size: 22, weight: .medium)
+                    .foregroundStyle(Color(.textPrimary))
+                    .frame(width: 56, height: 56)
+                    .background {
+                        Circle()
+                            .fill(Color(.bgSurface))
+                            .cardShadow()
+                    }
+                Text(title)
+                    .textStyle(.descriptionBold)
+                    .foregroundStyle(Color(.textSecondary))
+                    .lineLimit(1)
+            }
+            .frame(minWidth: 72)
+        }
+        .buttonStyle(PressableButtonStyle())
+    }
+}
+
+#Preview("Přehled") {
     OverviewView()
+        .environment(PortfolioService(portfolios: SampleData.portfolios, brokers: SampleData.brokers))
         .environment(TransactionService(transactions: SampleData.transactions, assets: SampleData.assets))
+        .environment(MarketDataService(prices: SampleData.prices, rates: SampleData.rates,
+                                       history: SampleData.priceHistory))
+        .environment(\.locale, Locale(identifier: "cs_CZ"))
+}
+
+#Preview("Bez transakcí · tmavý") {
+    OverviewView()
+        .environment(PortfolioService(portfolios: SampleData.portfolios, brokers: SampleData.brokers))
+        .environment(TransactionService(transactions: [], assets: []))
+        .environment(MarketDataService(prices: [], rates: []))
+        .preferredColorScheme(.dark)
 }

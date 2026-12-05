@@ -107,13 +107,14 @@ struct ChangeLabel: View {
                 .monospacedDigit()
                 .numberTransition(value: change)
         }
-        .foregroundStyle(color)
+        .foregroundStyle(Self.color(for: change))
         // VoiceOver šipku nevidí, proto dostane číslo i se znaménkem („+3,2 %“).
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(change, format: .percent.precision(.fractionLength(1)).sign(strategy: .always())))
     }
 
-    private var color: Color {
+    // Barva změny: růst zelený, pokles červený, beze změny šedý (i pro text vedle štítku).
+    static func color(for change: Decimal) -> Color {
         if change > 0 {
             return Color(.statusPositive)
         } else if change < 0 {

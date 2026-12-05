@@ -74,6 +74,22 @@ enum SampleData {
         PricePoint(assetId: 14, priceDate: tradeDate("2026-11-29"), closePrice: 96_500),
     ]
 
+    // Starší ceny ukázkových aktiv pro grafy: každý týden od 23. 9. 2026, o pár procent
+    // níž než poslední cena (v promile), aby graf v náhledu stoupal a trochu kolísal.
+    static let priceHistory: [PricePoint] = {
+        let weeklyChange = [-80, -95, -60, -70, -40, -55, -20, -30, -10]
+        let start = tradeDate("2026-09-23")
+        var history: [PricePoint] = []
+        for price in prices {
+            for (week, change) in weeklyChange.enumerated() {
+                let date = DateOnly.calendar.date(byAdding: .day, value: 7 * week, to: start) ?? start
+                history.append(PricePoint(assetId: price.assetId, priceDate: date,
+                                          closePrice: price.closePrice * Decimal(1000 + change) / 1000))
+            }
+        }
+        return history
+    }()
+
     // Kurzy ČNB pro ukázkové transakce a ceny.
     static let rates: [ExchangeRate] = [
         ExchangeRate(currency: "USD", rateDate: tradeDate("2026-09-30"), rate: Decimal(22710) / 1000),
