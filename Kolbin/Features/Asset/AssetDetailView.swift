@@ -2,7 +2,7 @@ import SwiftUI
 
 // Detail aktiva. Zatím ukazuje hlavičku jako ve Figmě (logo, název, ticker, burza, typ)
 // a kartu Informace. Cena, graf, vaše pozice, upozornění a novinky přibudou
-// v dalších krocích (3.2, 4.2, 5.2, 6.1).
+// v dalších krocích (4.2, 5.2, 6.1).
 struct AssetDetailView: View {
     let asset: Asset
 

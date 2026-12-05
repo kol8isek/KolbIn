@@ -4,13 +4,14 @@ import SwiftUI
 //   Nákup, Prodej  počet kusů, cena za kus, poplatek, datum
 //   Dividenda      hrubá částka, sražená daň, datum
 //   Poplatek       částka, datum, popis; aktivum je nepovinné
-// Kurz ČNB a částku v korunách z Figmy doplní krok 3.1 (kurzy ČNB).
+// U cizí měny je pod poli kurz ČNB ke dni obchodu a celková částka i v korunách.
 struct TransactionFormView: View {
     // nil = nová transakce, jinak opravovaná transakce.
     let transaction: Transaction?
 
     @Environment(PortfolioService.self) private var portfolios
     @Environment(TransactionService.self) private var service
+    @Environment(MarketDataService.self) private var marketData
     @Environment(\.dismiss) private var dismiss
 
     @State private var draft: TransactionDraft
@@ -18,19 +19,35 @@ struct TransactionFormView: View {
     @State private var errorMessage: String?
     @State private var isSaving = false
     @State private var transactionToDelete: Transaction?
+    @State private var isConfirmingDiscard = false
+    // Kurz ČNB ke dni obchodu (u korun žádný). nil = zatím se nenačetl, nebo není.
+    @State private var rate: ExchangeRate?
+    // Kurz se hledal a nenašel (server ho nemá, nebo telefon není připojený).
+    @State private var isRateMissing = false
+
+    // Formulář, jak vypadal po otevření. Když se od něj rozepsaná transakce liší,
+    // Zrušit se nejdřív zeptá, jestli změny zahodit.
+    private let initialDraft: TransactionDraft
 
     // asset: aktivum opravované transakce (nebo předvybrané aktivum nové transakce),
     // portfolioId: předvybraný účet, type: předvybraný typ nové transakce
     // (ze seznamu filtrovaného třeba na Dividendy se rovnou přidává dividenda).
     init(transaction: Transaction?, asset: Asset?, portfolioId: Int?, type: TransactionType = .buy) {
         self.transaction = transaction
+        var draft: TransactionDraft
         if let transaction {
-            _draft = State(initialValue: TransactionDraft(transaction: transaction, asset: asset))
+            draft = TransactionDraft(transaction: transaction, asset: asset)
         } else {
-            var draft = TransactionDraft(portfolioId: portfolioId, asset: asset)
+            draft = TransactionDraft(portfolioId: portfolioId, asset: asset)
             draft.type = type
-            _draft = State(initialValue: draft)
         }
+        initialDraft = draft
+        _draft = State(initialValue: draft)
+    }
+
+    // Změnil uživatel ve formuláři něco?
+    private var hasChanges: Bool {
+        draft != initialDraft
     }
 
     var body: some View {
@@ -53,12 +70,10 @@ struct TransactionFormView: View {
                         FormField(label: "Popis (nepovinný)", text: $draft.note, prompt: "Např. Konverze měny")
                     }
 
+                    rateCard
+
                     if let total = draft.total {
                         totalCard(total)
-                    }
-
-                    if let errorMessage {
-                        FormErrorText(errorMessage)
                     }
                 }
                 .padding(.horizontal, 24)
@@ -66,9 +81,20 @@ struct TransactionFormView: View {
                 .padding(.bottom, 16)
             }
             .scrollDismissesKeyboard(.interactively)
+            // Kurz se načte znovu po změně měny nebo data obchodu (.task(id:) předchozí
+            // načítání zruší).
+            .task(id: "\(draft.currency) \(DateOnly.string(from: draft.tradeDate))") {
+                await loadRate()
+            }
             // Lišta dole je vidět pořád, i když je formulář delší než obrazovka.
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 4) {
+                    // Chyba je hned nad tlačítkem. Na konci formuláře by ji zakryla klávesnice.
+                    if let errorMessage {
+                        FormErrorText(errorMessage)
+                            .padding(.bottom, 4)
+                    }
+
                     Button {
                         save()
                     } label: {
@@ -107,8 +133,13 @@ struct TransactionFormView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Zrušit") {
-                        dismiss()
+                        if hasChanges {
+                            isConfirmingDiscard = true
+                        } else {
+                            dismiss()
+                        }
                     }
+                    .disabled(isSaving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Uložit") {
@@ -126,8 +157,13 @@ struct TransactionFormView: View {
             .transactionDeleteConfirmation(for: $transactionToDelete) {
                 dismiss()
             }
+            .discardChangesDialog(isPresented: $isConfirmingDiscard) {
+                dismiss()
+            }
         }
-        .interactiveDismissDisabled(isSaving)
+        // Rozepsaný formulář (a formulář během ukládání) nejde zavřít stažením dolů,
+        // jen tlačítkem Zrušit, které se na zahození změn zeptá.
+        .interactiveDismissDisabled(isSaving || hasChanges)
     }
 
     // MARK: - Aktivum
@@ -289,18 +325,81 @@ struct TransactionFormView: View {
         return options
     }
 
-    private func totalCard(_ total: Decimal) -> some View {
-        Card {
-            HStack {
-                Text(draft.type == .dividend ? "Připsáno" : "Celkem")
-                    .textStyle(.textRegular)
-                    .foregroundStyle(Color(.textSecondary))
-                Spacer()
-                Text(total, format: .currency(code: draft.currency))
-                    .textStyle(.heading3)
-                    .foregroundStyle(Color(.textPrimary))
+    // MARK: - Kurz ČNB a částka v korunách
+
+    // Kurz pro kartu, jen když patří k právě vybrané měně (po změně měny chvíli
+    // zůstává ten starý, než se načte nový).
+    private var currentRate: ExchangeRate? {
+        guard let rate, rate.currency == CurrencyConverter.cnbCurrency(for: draft.currency) else { return nil }
+        return rate
+    }
+
+    // „Kurz ČNB k 21. 10. 2026: 23,615 Kč/USD“ jako ve Figmě. U korun karta není.
+    @ViewBuilder private var rateCard: some View {
+        if draft.currency != "CZK" {
+            if let rate = currentRate {
+                RateInfoCard(title: "Kurz ČNB k \(DateOnly.formatted(rate.rateDate)): \(Self.rateText(rate))",
+                             message: "Doplněno automaticky – potřebné pro výpočet zisku v korunách.")
+            } else if isRateMissing {
+                RateInfoCard(title: "Kurz ČNB k tomuto dni zatím nemáme",
+                             message: "Transakci můžete uložit. Na koruny se přepočítá, až bude kurz k dispozici.")
             }
         }
+    }
+
+    // „23,615 Kč/USD“, u kurzu za 100 jednotek „15,234 Kč/100 JPY“. ČNB vyhlašuje
+    // kurzy na tři desetinná místa.
+    private static func rateText(_ rate: ExchangeRate) -> String {
+        let value = rate.rate.formatted(.number.precision(.fractionLength(3)))
+        let unit = rate.amount == 1 ? rate.currency : "\(rate.amount) \(rate.currency)"
+        return "\(value) Kč/\(unit)"
+    }
+
+    private func loadRate() async {
+        guard draft.currency != "CZK" else { return }
+        isRateMissing = false
+        let found = await marketData.rate(for: draft.currency, on: draft.tradeDate)
+        // Uživatel mezitím změnil měnu nebo datum – výsledek už neplatí.
+        guard !Task.isCancelled else { return }
+        rate = found
+        isRateMissing = found == nil
+    }
+
+    // Celkem v měně obchodu a pod tím v korunách, jako ve Figmě. U korun jen jeden řádek.
+    private func totalCard(_ total: Decimal) -> some View {
+        let title = draft.type == .dividend ? "Připsáno" : "Celkem"
+        // Přepočet kurzem z karty (u GBX se počítá přes libry).
+        let czk = currentRate.flatMap {
+            CurrencyConverter(rates: [$0]).czk(total, currency: draft.currency, on: draft.tradeDate)
+        }
+
+        return Card {
+            if draft.currency == "CZK" {
+                totalRow(title, value: Text(total, format: .currency(code: "CZK")), isMain: true)
+            } else {
+                totalRow(title, value: Text(total, format: .currency(code: draft.currency)), isMain: czk == nil)
+                if let czk {
+                    totalRow("V korunách", value: Text(czk, format: .currency(code: "CZK").precision(.fractionLength(0))),
+                             isMain: true)
+                }
+            }
+        }
+    }
+
+    // Řádek karty Celkem. Hlavní částka (ta poslední) je větším písmem.
+    private func totalRow(_ title: String, value: Text, isMain: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title)
+                .textStyle(.textRegular)
+                .foregroundStyle(Color(.textSecondary))
+            Spacer(minLength: 8)
+            value
+                .textStyle(isMain ? .heading2 : .textBold)
+                .foregroundStyle(Color(.textPrimary))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: - Uložení
@@ -332,10 +431,36 @@ struct TransactionFormView: View {
     }
 }
 
+// Modrá karta s ikonou „i“: tučný nadpis a vysvětlení pod ním (kurz ČNB podle Figmy).
+private struct RateInfoCard: View {
+    let title: String
+    let message: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "info.circle")
+                .iconFont(size: 20, weight: .regular)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .textStyle(.descriptionBold)
+                Text(message)
+                    .textStyle(.descriptionRegular)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .foregroundStyle(Color(.textBrand))
+        .padding(16)
+        .background(Color(.bgBrandSoft), in: RoundedRectangle(cornerRadius: 16))
+        .accessibilityElement(children: .combine)
+    }
+}
+
 #Preview("Nová transakce") {
     TransactionFormView(transaction: nil, asset: SampleData.assets[0], portfolioId: 1)
         .environment(PortfolioService(portfolios: SampleData.portfolios, brokers: SampleData.brokers))
         .environment(TransactionService(transactions: SampleData.transactions, assets: SampleData.assets))
+        .environment(MarketDataService(prices: SampleData.prices, rates: SampleData.rates))
         .environment(\.locale, Locale(identifier: "cs_CZ"))
 }
 
@@ -343,6 +468,7 @@ struct TransactionFormView: View {
     TransactionFormView(transaction: SampleData.transactions[2], asset: SampleData.assets[0], portfolioId: 1)
         .environment(PortfolioService(portfolios: SampleData.portfolios, brokers: SampleData.brokers))
         .environment(TransactionService(transactions: SampleData.transactions, assets: SampleData.assets))
+        .environment(MarketDataService(prices: SampleData.prices, rates: SampleData.rates))
         .environment(\.locale, Locale(identifier: "cs_CZ"))
         .preferredColorScheme(.dark)
 }

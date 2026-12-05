@@ -3,12 +3,13 @@ import SwiftUI
 // Transakce jednoho účtu (otevírá se tlačítkem Transakce v Detailu účtu).
 // Nahoře hledání a filtr podle typu, transakce jsou seskupené po měsících, nejnovější
 // nahoře. Klepnutí na transakci ji otevře k opravě, podržení nabídne Upravit a Smazat,
-// kulaté tlačítko + vpravo dole přidá novou.
-// Součty měsíců v korunách z Figmy přibudou s kurzy ČNB (krok 3.1), export v kroku 7.2.
+// kulaté tlačítko + vpravo dole přidá novou. Částky i součty měsíců jsou v korunách
+// (kurzem ČNB ze dne obchodu). Export přibude v kroku 7.2.
 struct TransactionsView: View {
     let portfolioId: Int
 
     @Environment(TransactionService.self) private var service
+    @Environment(MarketDataService.self) private var marketData
 
     @State private var searchText = ""
     // Vybraný filtr typu, nil = Vše.
@@ -16,6 +17,7 @@ struct TransactionsView: View {
     @State private var isCreating = false
     @State private var editedTransaction: Transaction?
     @State private var transactionToDelete: Transaction?
+    @State private var isShowingRefreshError = false
 
     var body: some View {
         content
@@ -42,10 +44,20 @@ struct TransactionsView: View {
                                     portfolioId: transaction.portfolioId)
             }
             .transactionDeleteConfirmation(for: $transactionToDelete)
+            .alert("Transakce se nepodařilo obnovit", isPresented: $isShowingRefreshError) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(service.loadError ?? "")
+            }
             .task {
                 if !service.hasLoaded {
                     await service.load()
                 }
+            }
+            // Kurzy pro přepočet na koruny. Po přidání transakce v nové měně se načtou i její.
+            // Detail účtu pod touto obrazovkou je skrytý a jeho načítání neběží.
+            .task(id: service.transactions) {
+                await marketData.load(for: service.transactions, assets: service.assets)
             }
     }
 
@@ -102,10 +114,7 @@ struct TransactionsView: View {
                 } else {
                     ForEach(Self.groupedByMonth(shown), id: \.month) { group in
                         VStack(alignment: .leading, spacing: 12) {
-                            Text(DateOnly.monthTitle(group.month))
-                                .textStyle(.heading3)
-                                .foregroundStyle(Color(.textPrimary))
-                                .accessibilityAddTraits(.isHeader)
+                            monthHeader(group.month, transactions: group.transactions)
                             monthCard(group.transactions)
                         }
                     }
@@ -118,7 +127,12 @@ struct TransactionsView: View {
         }
         .scrollDismissesKeyboard(.immediately)
         .refreshable {
-            await service.load()
+            // Vlastní úloha (Task): SwiftUI obnovení stažením někdy přeruší a s ním by se
+            // zrušil i rozběhnutý dotaz na server.
+            await Task {
+                await service.load()
+                isShowingRefreshError = service.loadError != nil
+            }.value
         }
     }
 
@@ -138,13 +152,48 @@ struct TransactionsView: View {
         }
     }
 
+    // „Říjen 2026“ a vpravo součet měsíce v korunách („−10 864 Kč“), jako ve Figmě.
+    private func monthHeader(_ month: Date, transactions: [Transaction]) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(DateOnly.monthTitle(month))
+                .textStyle(.heading3)
+                .foregroundStyle(Color(.textPrimary))
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            if let total = monthTotal(transactions) {
+                Text(total, format: .currency(code: "CZK").precision(.fractionLength(0))
+                    .sign(strategy: .always(showZero: false)))
+                    .textStyle(.descriptionBold)
+                    .foregroundStyle(Color(.textSecondary))
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    // Částka transakce v korunách kurzem ČNB ze dne obchodu, nil = kurz chybí.
+    private func czkAmount(of transaction: Transaction) -> Decimal? {
+        marketData.converter.czk(transaction.amount, currency: transaction.currency, on: transaction.tradeDate)
+    }
+
+    // Součet měsíce v korunách, nebo nil, když u některé transakce kurz chybí
+    // (neúplný součet by byl zavádějící).
+    private func monthTotal(_ transactions: [Transaction]) -> Decimal? {
+        var total: Decimal = 0
+        for transaction in transactions {
+            guard let czk = czkAmount(of: transaction) else { return nil }
+            total += czk
+        }
+        return total
+    }
+
     private func monthCard(_ transactions: [Transaction]) -> some View {
         Card(padding: 0, spacing: 0) {
             ForEach(transactions) { transaction in
                 Button {
                     editedTransaction = transaction
                 } label: {
-                    TransactionRow(transaction: transaction, asset: service.asset(for: transaction))
+                    TransactionRow(transaction: transaction, asset: service.asset(for: transaction),
+                                   czkAmount: czkAmount(of: transaction))
                 }
                 .buttonStyle(PressableButtonStyle())
                 .contextMenu {
@@ -222,5 +271,6 @@ struct TransactionsView: View {
     }
     .environment(PortfolioService(portfolios: SampleData.portfolios, brokers: SampleData.brokers))
     .environment(TransactionService(transactions: SampleData.transactions, assets: SampleData.assets))
+    .environment(MarketDataService(prices: SampleData.prices, rates: SampleData.rates))
     .environment(\.locale, Locale(identifier: "cs_CZ"))
 }

@@ -118,10 +118,12 @@ final class PortfolioService {
             return "Zadejte název účtu."
         }
         // Limity odpovídají sloupcům v databázi: name varchar(80), note varchar(255).
-        if input.name.count > 80 {
+        // Znaky se počítají jako v databázi (unicodeScalars): emoji s barvou pleti
+        // jsou pro ni dva znaky, i když je Swift (count) počítá jako jeden.
+        if input.name.unicodeScalars.count > 80 {
             return "Název může mít nejvýš 80 znaků."
         }
-        if let note = input.note, note.count > 255 {
+        if let note = input.note, note.unicodeScalars.count > 255 {
             return "Popis může mít nejvýš 255 znaků."
         }
         // Stejný název hlídá i databáze. Tady se kontroluje dřív a bez ohledu

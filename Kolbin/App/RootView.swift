@@ -9,6 +9,8 @@ struct RootView: View {
     // Fáze aplikace: active = na obrazovce, inactive = přepínač aplikací nebo
     // systémové okno, background = na pozadí.
     @Environment(\.scenePhase) private var scenePhase
+    // Okno nad celou aplikací pro obrazovku Odemknutí a kryt.
+    @State private var coverWindow = CoverWindow()
 
     var body: some View {
         Group {
@@ -25,18 +27,12 @@ struct RootView: View {
                 NewPasswordView()
             }
         }
-        // Kryt v přepínači aplikací: když uživatel z aplikace odchází, obsah se
-        // překryje logem, aby v náhledu nebyla vidět čísla z portfolia.
-        .overlay {
-            if isShowingPrivacyCover {
-                PrivacyCover()
-            }
-        }
         // Přechod mezi obrazovkami se krátce prolne.
         .animation(.easeInOut(duration: 0.25), value: account.state)
         .animation(.easeInOut(duration: 0.25), value: lock.isPINSet)
         // Odchod z aplikace a návrat: služba zámku podle toho aplikaci zamkne.
-        .onChange(of: scenePhase) { _, phase in
+        // initial: true = spustí se i hned na začátku, ne až při první změně.
+        .onChange(of: scenePhase, initial: true) { _, phase in
             switch phase {
             case .background:
                 lock.appMovedToBackground()
@@ -46,10 +42,22 @@ struct RootView: View {
                 break
             }
         }
+        // Zamčená aplikace nebo kryt: ukáže se okno nad celou aplikací.
+        .onChange(of: cover, initial: true) {
+            updateCoverWindow()
+        }
         // Po odhlášení (i vynuceném) se smaže PIN, volby zámku a kopie tržních dat
         // v telefonu – další uživatel začíná načisto.
         .onChange(of: account.state) { _, state in
             if state == .signedOut {
+                lock.reset()
+                MarketDataCache.shared.deleteAll()
+            }
+        }
+        // Odkaz pro obnovu hesla jiného účtu přihlásí jiného uživatele bez odhlášení.
+        // PIN a kopie dat patřily tomu předchozímu, proto se smažou stejně jako při odhlášení.
+        .onChange(of: account.userId) { oldId, newId in
+            if let oldId, let newId, oldId != newId {
                 lock.reset()
                 MarketDataCache.shared.deleteAll()
             }
@@ -66,6 +74,12 @@ struct RootView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text("Váš účet i všechna jeho data jsme smazali.")
+        }
+        // Vysvětlení, když přihlášení ukončil server (uživatel se sám neodhlásil).
+        .alert("Přihlášení skončilo", isPresented: Bindable(account).isShowingSessionEnded) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Přihlášení v tomto telefonu skončilo, například po změně hesla nebo smazání účtu na jiném zařízení. Přihlaste se prosím znovu.")
         }
         // .task spustí poslouchání změn přihlášení, jakmile se obrazovka objeví.
         .task {
@@ -84,18 +98,11 @@ struct RootView: View {
     }
 
     // Přihlášený uživatel: bez PINu nejdřív nastavení zámku (je povinný), s PINem záložky.
-    // Zamčená aplikace má přes záložky obrazovku Odemknutí. Záložky pod ní zůstávají,
-    // takže po odemknutí je uživatel tam, kde skončil.
+    // Zamčená aplikace má přes záložky okno s obrazovkou Odemknutí. Záložky pod ním zůstávají,
+    // takže po odemknutí je uživatel tam, kde skončil (i v rozepsaném formuláři).
     @ViewBuilder private var signedInContent: some View {
         if lock.isPINSet {
             MainTabView()
-                .overlay {
-                    // Bez animace: obrazovka Odemknutí přepíná tmavý režim, a při
-                    // prolínání by záložky na okamžik probleskly v tmavých barvách.
-                    if lock.isLocked {
-                        UnlockView()
-                    }
-                }
         } else {
             NavigationStack {
                 SecuritySetupView(isOnboarding: true)
@@ -103,15 +110,38 @@ struct RootView: View {
         }
     }
 
-    // Kryt se ukáže jen u odemčené aplikace s PINem, když není na obrazovce.
-    // Ne během ověření Face ID – to je přes aplikaci jen systémové okno.
-    private var isShowingPrivacyCover: Bool {
-        scenePhase != .active
-            && account.state == .signedIn
-            && lock.isPINSet
-            && !lock.isLocked
-            && !lock.isAuthenticating
+    // MARK: - Okno nad aplikací
+
+    private enum Cover {
+        case unlock   // obrazovka Odemknutí
+        case privacy  // kryt v přepínači aplikací: místo čísel z portfolia je v náhledu logo
     }
+
+    // Co má být přes celou aplikaci, nebo nil, když nic.
+    private var cover: Cover? {
+        guard account.state == .signedIn, lock.isPINSet else { return nil }
+        if lock.isLocked {
+            return .unlock
+        }
+        // Kryt ne během ověření Face ID – to je přes aplikaci jen systémové okno.
+        return scenePhase != .active && !lock.isAuthenticating ? .privacy : nil
+    }
+
+    private func updateCoverWindow() {
+        switch cover {
+        case .unlock:
+            // Klávesnici kreslí iOS i nad tímhle oknem, proto se musí schovat zvlášť.
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
+                                            to: nil, from: nil, for: nil)
+            coverWindow.show(UnlockView().environment(account).environment(lock))
+        case .privacy:
+            coverWindow.show(PrivacyCover())
+        case nil:
+            coverWindow.hide()
+        }
+    }
+
+    // MARK: - Hlášení
 
     private var isShowingSignOutNotice: Binding<Bool> {
         Binding(

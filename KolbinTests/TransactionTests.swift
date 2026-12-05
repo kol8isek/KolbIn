@@ -82,6 +82,16 @@ final class TransactionTests: XCTestCase {
         XCTAssertNil(DateOnly.date(from: "21. 10. 2026"))
     }
 
+    // Dnešek je půlnoc v UTC a má stejný den jako kalendář telefonu.
+    func testTodayIsMidnightOfTheLocalDay() {
+        let today = DateOnly.calendar.dateComponents([.year, .month, .day, .hour], from: DateOnly.today)
+        let local = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: Date())
+        XCTAssertEqual(today.year, local.year)
+        XCTAssertEqual(today.month, local.month)
+        XCTAssertEqual(today.day, local.day)
+        XCTAssertEqual(today.hour, 0)
+    }
+
     // Nadpis měsíce v 1. pádě s velkým písmenem.
     func testMonthTitleIsCzechNominative() throws {
         let date = try XCTUnwrap(DateOnly.date(from: "2026-10-21"))
@@ -104,6 +114,17 @@ final class TransactionTests: XCTestCase {
         let czech = Locale(identifier: "cs_CZ")
         XCTAssertEqual(DecimalInput.text(try XCTUnwrap(Decimal(string: "1234.5")), locale: czech), "1234,5")
         XCTAssertEqual(DecimalInput.text(try XCTUnwrap(Decimal(string: "0.00012345")), locale: czech), "0,00012345")
+    }
+
+    // Sloupec numeric(18,8) uloží nejvýš 8 desetinných míst a 10 číslic před čárkou.
+    func testDecimalSizeMustFitDatabaseColumn() throws {
+        func problem(_ text: String) throws -> DecimalInput.SizeProblem? {
+            DecimalInput.sizeProblem(try XCTUnwrap(Decimal(string: text)), precision: 18, scale: 8)
+        }
+        XCTAssertNil(try problem("0.12345678"))
+        XCTAssertNil(try problem("9999999999.99999999"))
+        XCTAssertEqual(try problem("0.123456789"), .tooManyDecimals)
+        XCTAssertEqual(try problem("10000000000"), .tooLarge)
     }
 
     // MARK: - Kontrola formuláře
@@ -179,6 +200,53 @@ final class TransactionTests: XCTestCase {
         XCTAssertEqual(validationError(taxTooHigh), "Sražená daň nemůže být vyšší než dividenda.")
     }
 
+    // Čísla, která by se nevešla do sloupců tabulky transaction, formulář odmítne
+    // s vysvětlením (databáze by je jinak zaokrouhlila nebo uložení odmítla).
+    func testNumbersMustFitTransactionColumns() {
+        var manyDecimals = TransactionDraft(portfolioId: 1, asset: SampleData.assets[0])
+        manyDecimals.quantity = "0,123456789"
+        manyDecimals.price = "1"
+        XCTAssertEqual(validationError(manyDecimals), "Zadejte počet kusů s nejvýš 8 desetinnými místy.")
+
+        var hugePrice = TransactionDraft(portfolioId: 1, asset: SampleData.assets[0])
+        hugePrice.quantity = "1"
+        hugePrice.price = "12345678901"
+        XCTAssertEqual(validationError(hugePrice), "Zadejte menší cenu za kus.")
+
+        var preciseFee = TransactionDraft(portfolioId: 1, asset: SampleData.assets[0])
+        preciseFee.quantity = "1"
+        preciseFee.price = "1"
+        preciseFee.fee = "0,1234567"
+        XCTAssertEqual(validationError(preciseFee), "Poplatek může mít nejvýš 6 desetinných míst.")
+
+        // Počet kusů smí mít až 16 číslic před čárkou (numeric(24,8)), cena jen 10.
+        var manyShares = TransactionDraft(portfolioId: 1, asset: SampleData.assets[0])
+        manyShares.quantity = "1234567890123"
+        manyShares.price = "0,00000001"
+        XCTAssertNil(validationError(manyShares))
+    }
+
+    // Délka popisu se počítá jako v databázi: emoji s barvou pleti jsou dva znaky.
+    func testNoteLengthIsCountedLikeDatabase() {
+        var draft = TransactionDraft(portfolioId: 1, asset: SampleData.assets[0])
+        draft.quantity = "1"
+        draft.price = "1"
+        draft.note = String(repeating: "👍🏽", count: 128) // pro Swift 128 znaků, pro databázi 256
+        XCTAssertEqual(validationError(draft), "Popis může mít nejvýš 255 znaků.")
+
+        draft.note = String(repeating: "a", count: 255)
+        XCTAssertNil(validationError(draft))
+    }
+
+    // Formulář pozná neuložené změny porovnáním s původní transakcí.
+    func testDraftDetectsChanges() {
+        let original = TransactionDraft(transaction: SampleData.transactions[0], asset: SampleData.assets[0])
+        var edited = original
+        XCTAssertEqual(edited, original)
+        edited.fee = "5"
+        XCTAssertNotEqual(edited, original)
+    }
+
     // Oprava: formulář se předvyplní z transakce a uloží se stejné hodnoty.
     func testDraftFromTransactionKeepsValues() throws {
         let original = SampleData.transactions[0]
@@ -189,6 +257,26 @@ final class TransactionTests: XCTestCase {
         XCTAssertEqual(input.pricePerUnit, original.pricePerUnit)
         XCTAssertEqual(input.fee, original.fee)
         XCTAssertEqual(input.tradeDate, original.tradeDate)
+    }
+
+    // „Vlastníte 20 ks“ v hledání: nákupy − prodeje v každém účtu, nejméně nula.
+    // Na kurzech nezávisí (transakce v dolarech se započítají i bez kurzu).
+    func testHeldQuantityAcrossAccounts() throws {
+        let date = try XCTUnwrap(DateOnly.date(from: "2026-11-02"))
+        func make(_ id: Int, portfolio: Int, _ type: TransactionType, _ quantity: Decimal) -> Transaction {
+            Transaction(id: id, portfolioId: portfolio, assetId: 1, type: type, quantity: quantity,
+                        pricePerUnit: 100, fee: 0, currency: "USD", tradeDate: date, externalId: nil,
+                        source: .manual, importedAt: nil, note: nil, createdAt: date)
+        }
+        let service = TransactionService(transactions: [
+            make(1, portfolio: 1, .buy, 12),
+            make(2, portfolio: 1, .sell, 2),
+            make(3, portfolio: 2, .buy, 10),
+            make(4, portfolio: 3, .sell, 5),   // prodej bez nákupu účet do záporu nedostane
+        ], assets: SampleData.assets)
+
+        XCTAssertEqual(service.heldQuantity(of: 1), 20)
+        XCTAssertEqual(service.heldQuantity(of: 999), 0)
     }
 
     // MARK: - Seznam transakcí

@@ -1,15 +1,16 @@
 // Serverová funkce cnb-rates: stáhne kurzovní lístek ČNB do tabulky exchange_rate.
 //
 // Spouští ji plánovač (pg_cron, soubor supabase/sql/003) v pracovní dny po vyhlášení
-// kurzů. Bez parametrů stáhne poslední vyhlášený denní lístek. S parametrem
-// {"from_year": 2020} stáhne celé roky od zadaného roku do dneška (první naplnění
-// databáze) – ČNB pro to nabízí soubor s kurzy za celý rok.
+// kurzů. Bez parametrů stáhne poslední vyhlášený denní lístek. Když plánovač pár dní
+// neběžel (výpadek, uspaný vývojový projekt), doplní chybějící dny z ročních souborů.
+// S parametrem {"from_year": 2020} stáhne celé roky od zadaného roku do dneška (první
+// naplnění databáze) – ČNB pro to nabízí soubor s kurzy za celý rok.
 //
 // Volat ji smí jen ten, kdo zná tajný klíč projektu (posílá ho v hlavičce apikey).
 // Aplikace ji nevolá: kurzy jen čte z tabulky exchange_rate.
 // Rozhraní ČNB je veřejné, bez klíče a bez limitů.
 
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 // Adresa kurzovního lístku ČNB (textový formát, oddělovač |, desetinná čárka).
 const CNB_URL =
@@ -53,6 +54,8 @@ Deno.serve(async (req) => {
   }
 
   try {
+    // Čtení a zápis tajným klíčem (tabulka je pro uživatele jen ke čtení).
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, secretKey);
     const rows: RateRow[] = [];
     if (fromYear) {
       // První naplnění: roky od from_year do letoška, každý rok jedním dotazem.
@@ -62,12 +65,22 @@ Deno.serve(async (req) => {
       }
     } else {
       // Denní stažení: poslední vyhlášený lístek (o víkendu a ve svátek ten předchozí).
-      rows.push(...parseDailyFile(await download(`${CNB_URL}/denni_kurz.txt`)));
+      const daily = parseDailyFile(await download(`${CNB_URL}/denni_kurz.txt`));
+      rows.push(...daily);
+
+      // Mezera: mezi posledním uloženým lístkem a dnešním chybí pracovní den.
+      // Chybějící dny se vezmou z ročních souborů (u přelomu roku z obou).
+      const newest = await newestRateDate(admin);
+      const dailyDate = daily[0]?.rate_date;
+      if (newest && dailyDate && hasWorkdayBetween(newest, dailyDate)) {
+        for (let year = Number(newest.slice(0, 4)); year <= Number(dailyDate.slice(0, 4)); year++) {
+          const yearRows = parseYearFile(await download(`${CNB_URL}/rok.txt?rok=${year}`));
+          rows.push(...yearRows.filter((row) => row.rate_date > newest && row.rate_date < dailyDate));
+        }
+      }
     }
 
-    // Zápis tajným klíčem (tabulka je pro uživatele jen ke čtení).
     // upsert: řádek se stejnou měnou a dnem se přepíše, jinak se vloží nový.
-    const admin = createClient(Deno.env.get("SUPABASE_URL")!, secretKey);
     const batchSize = 1000;
     for (let start = 0; start < rows.length; start += batchSize) {
       const { error } = await admin
@@ -86,6 +99,31 @@ Deno.serve(async (req) => {
     return Response.json({ error: "Kurzy ČNB se nepodařilo stáhnout." }, { status: 502 });
   }
 });
+
+// Den posledního uloženého kurzu („2026-12-01“), nebo null, když je tabulka prázdná.
+async function newestRateDate(admin: SupabaseClient): Promise<string | null> {
+  const { data, error } = await admin
+    .from("exchange_rate")
+    .select("rate_date")
+    .order("rate_date", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data?.rate_date ?? null;
+}
+
+// Je mezi dvěma dny (bez nich samotných) aspoň jeden pracovní den? Pak v tabulce
+// chybí lístek. Svátek se tu bere jako pracovní den – roční soubor pak nic nepřidá.
+function hasWorkdayBetween(from: string, to: string): boolean {
+  const day = new Date(`${from}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + 1);
+  while (day.toISOString().slice(0, 10) < to) {
+    const weekday = day.getUTCDay(); // 0 = neděle, 6 = sobota
+    if (weekday !== 0 && weekday !== 6) return true;
+    day.setUTCDate(day.getUTCDate() + 1);
+  }
+  return false;
+}
 
 // Stáhne textový soubor z ČNB. Chybová odpověď je výjimka.
 async function download(url: string): Promise<string> {

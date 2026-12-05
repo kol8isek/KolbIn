@@ -38,28 +38,30 @@ struct PortfolioStatsCard: View {
 }
 
 // Jedna dlaždice: popisek a částka. Zisk má znaménko a barvu (zelená růst, červená ztráta).
-private struct StatTile: View {
+// isCompact: menší písmo a okraje pro tři dlaždice vedle sebe (souhrn v Portfoliích).
+struct StatTile: View {
     let title: String
     let value: Decimal
     var isProfit = false
+    var isCompact = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .textStyle(.descriptionRegular)
+                .textStyle(isCompact ? .smallRegular : .descriptionRegular)
                 .foregroundStyle(Color(.textSecondary))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Text(value, format: isProfit
-                 ? .currency(code: "CZK").precision(.fractionLength(0)).sign(strategy: .always())
+                 ? .currency(code: "CZK").precision(.fractionLength(0)).sign(strategy: .always(showZero: false))
                  : .currency(code: "CZK").precision(.fractionLength(0)))
-                .textStyle(.heading3)
+                .textStyle(isCompact ? .textBold : .heading3)
                 .monospacedDigit()
                 .foregroundStyle(color)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
-        .padding(14)
+        .padding(isCompact ? 12 : 14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.bgSurface2), in: RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .combine)

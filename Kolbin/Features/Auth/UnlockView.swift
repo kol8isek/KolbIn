@@ -1,21 +1,16 @@
 import SwiftUI
 
-// Obrazovka Odemknutí: ukáže se přes záložky, když je aplikace zamčená
+// Obrazovka Odemknutí: ukáže se v okně přes celou aplikaci (CoverWindow), když je zamčená
 // (po spuštění a po návratu, když byla aplikace na pozadí déle než Zamknout po).
 // Odemyká se Face ID, nebo PINem. Po pěti špatných PINech se uživatel odhlásí.
 struct UnlockView: View {
     @Environment(AccountService.self) private var account
     @Environment(AppLockService.self) private var lock
-    // Fáze aplikace: active = na obrazovce, background = na pozadí.
-    @Environment(\.scenePhase) private var scenePhase
 
     @State private var pin = ""
     @State private var message: String?
     // Zvýšením se tečky zatřesou (špatný PIN).
     @State private var shakes = 0
-    // Face ID se nabídne samo jen jednou po každém návratu do aplikace.
-    // Kdyby se nabízelo pořád, po zrušení systémového okna by se hned ukázalo znovu.
-    @State private var didOfferBiometrics = false
     @State private var isConfirmingForgotPIN = false
 
     var body: some View {
@@ -28,19 +23,12 @@ struct UnlockView: View {
         .padding(.horizontal, 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { BrandBackground() }
-        // Tmavý režim po dobu zamčení: bílé písmo ve stavovém řádku a tmavá
-        // systémová okna, která se na modrém pozadí hodí víc.
-        .preferredColorScheme(.dark)
-        .onAppear {
-            if scenePhase == .active {
-                offerBiometrics()
-            }
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .background {
-                didOfferBiometrics = false
-            } else if phase == .active {
-                offerBiometrics()
+        // Face ID se nabídne samo, jen jednou po každém návratu do aplikace: isAppActive se
+        // nemění, když je přes aplikaci systémové okno Face ID. Po jeho zrušení se proto
+        // neukáže hned znovu.
+        .onChange(of: lock.isAppActive, initial: true) { _, isActive in
+            if isActive {
+                Task { await lock.unlockWithBiometrics() }
             }
         }
         .alert("Zapomněli jste PIN?", isPresented: $isConfirmingForgotPIN) {
@@ -119,13 +107,6 @@ struct UnlockView: View {
         .padding(.top, 8)
     }
 
-    // Nabídne Face ID samo, aby uživatel nemusel klepat (jen jednou po návratu).
-    private func offerBiometrics() {
-        guard !didOfferBiometrics, lock.isBiometricsEnabled else { return }
-        didOfferBiometrics = true
-        Task { await lock.unlockWithBiometrics() }
-    }
-
     private func addDigit(_ digit: Int) {
         guard pin.count < PINRecord.length else { return }
         message = nil
@@ -161,4 +142,5 @@ struct UnlockView: View {
     UnlockView()
         .environment(AccountService())
         .environment(AppLockService())
+        .preferredColorScheme(.dark)
 }

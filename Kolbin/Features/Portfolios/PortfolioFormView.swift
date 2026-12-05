@@ -15,6 +15,7 @@ struct PortfolioFormView: View {
     @State private var note: String
     @State private var errorMessage: String?
     @State private var isSaving = false
+    @State private var isConfirmingDiscard = false
 
     // Počáteční hodnoty polí: u úpravy z účtu, u nového účtu prázdné a měna CZK.
     // _name = State(initialValue:) nastaví hodnotu @State ještě před prvním zobrazením.
@@ -39,28 +40,31 @@ struct PortfolioFormView: View {
                     currencyField
 
                     FormField(label: "Popis (nepovinný)", text: $note, prompt: "Např. Akcie a ETF")
-
-                    if let errorMessage {
-                        FormErrorText(errorMessage)
-                    }
                 }
                 .padding(.horizontal, 24)
                 .padding(.top, 8)
                 .padding(.bottom, 16)
             }
             .safeAreaInset(edge: .bottom) {
-                Button {
-                    save()
-                } label: {
-                    if isSaving {
-                        ProgressView()
-                            .tint(Color(.buttonOnPrimary))
-                    } else {
-                        Text(portfolio == nil ? "Přidat účet" : "Uložit změny")
+                VStack(spacing: 8) {
+                    // Chyba je hned nad tlačítkem, aby ji nezakryla klávesnice.
+                    if let errorMessage {
+                        FormErrorText(errorMessage)
                     }
+
+                    Button {
+                        save()
+                    } label: {
+                        if isSaving {
+                            ProgressView()
+                                .tint(Color(.buttonOnPrimary))
+                        } else {
+                            Text(portfolio == nil ? "Přidat účet" : "Uložit změny")
+                        }
+                    }
+                    .buttonStyle(AppButtonStyle(.primary))
+                    .disabled(!canSave)
                 }
-                .buttonStyle(AppButtonStyle(.primary))
-                .disabled(!canSave)
                 .padding(.horizontal, 24)
                 .padding(.vertical, 8)
                 .background(Color(.bgCanvas))
@@ -71,8 +75,13 @@ struct PortfolioFormView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Zrušit") {
-                        dismiss()
+                        if hasChanges {
+                            isConfirmingDiscard = true
+                        } else {
+                            dismiss()
+                        }
                     }
+                    .disabled(isSaving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Uložit") {
@@ -89,9 +98,21 @@ struct PortfolioFormView: View {
                     name = newBrokerName
                 }
             }
+            .discardChangesDialog(isPresented: $isConfirmingDiscard) {
+                dismiss()
+            }
         }
-        // Během ukládání nejde formulář zavřít stažením dolů.
-        .interactiveDismissDisabled(isSaving)
+        // Rozepsaný formulář (a formulář během ukládání) nejde zavřít stažením dolů,
+        // jen tlačítkem Zrušit, které se na zahození změn zeptá.
+        .interactiveDismissDisabled(isSaving || hasChanges)
+    }
+
+    // Liší se pole od hodnot, se kterými se formulář otevřel (viz init)?
+    private var hasChanges: Bool {
+        brokerId != portfolio?.brokerId
+            || name != (portfolio?.name ?? "")
+            || currency != (portfolio?.baseCurrency ?? "CZK")
+            || note != (portfolio?.note ?? "")
     }
 
     // MARK: - Pole

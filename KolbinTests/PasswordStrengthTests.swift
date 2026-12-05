@@ -35,8 +35,31 @@ final class PasswordStrengthTests: XCTestCase {
         XCTAssertFalse(short.meetsRequirements)
     }
 
+    // Server počítá jen A–Z, a–z a 0–9. Velké „Š“ povinné velké písmeno nenahradí,
+    // jinde v hesle ale vadit nemá.
+    func testLettersWithDiacriticsDoNotReplaceRequiredOnes() {
+        XCTAssertFalse(PasswordStrength(password: "Šílený123").meetsRequirements)
+        XCTAssertTrue(PasswordStrength(password: "Šílený123A").meetsRequirements)
+        // Číslice z jiných písem (tady arabská trojka) server nezná.
+        XCTAssertFalse(PasswordStrength(password: "Investice٣").hasDigit)
+    }
+
     func testServerRequiresLowercase() {
         // Velká písmena a číslo bez malých písmen server odmítne, proto ani aplikace heslo nepovolí.
         XCTAssertFalse(PasswordStrength(password: "INVESTICE24").meetsRequirements)
+    }
+
+    // Server vezme nejvýš 72 bajtů. Písmeno s háčkem zabere 2 bajty, takže heslo
+    // „Investice24“ + 31× „ž“ má jen 42 znaků, ale 73 bajtů – je moc dlouhé.
+    func testPasswordLongerThan72BytesIsRejected() {
+        let longest = "Investice24" + String(repeating: "a", count: 61)
+        XCTAssertTrue(PasswordStrength(password: longest).meetsRequirements)
+
+        let tooLong = PasswordStrength(password: longest + "a")
+        XCTAssertEqual(tooLong.level, .tooLong)
+        XCTAssertFalse(tooLong.meetsRequirements)
+
+        let czech = PasswordStrength(password: "Investice24" + String(repeating: "ž", count: 31))
+        XCTAssertEqual(czech.level, .tooLong)
     }
 }

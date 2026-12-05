@@ -3,31 +3,84 @@ import Supabase
 
 // Hledání aktiv. Služba nemá žádný stav, jen posílá dotazy, proto je to enum se
 // statickými funkcemi (nevytváří se z ní objekt).
-//   search            – v číselníku aktiv (tabulka asset), rychlé a bez limitu
+//   search            – v číselníku aktiv (databázová funkce search_assets), rychlé a bez limitu
 //   searchExchanges   – na burzách přes serverovou funkci asset-search, když aktivum
 //                       v tabulce ještě není (počítá se do denního limitu)
 //   add               – vybrané aktivum z burzy přidá funkce asset-search do tabulky
+//   quotes            – ceny nalezených aktiv v korunách a jejich změna za den
 enum AssetService {
-    // Kolik výsledků se načte najednou.
-    static let resultLimit = 50
-
     // Najde aktiva, která mají text kdekoli v názvu, nebo jím začíná ticker či ISIN.
-    // text musí projít funkcí searchText(from:), jinak by mohl dotaz rozbít.
+    // Hledá databázová funkce search_assets (supabase/sql/005): nerozlišuje diakritiku
+    // („cez“ najde „ČEZ“), přesný ticker dá nahoru a vrátí nejvýš 50 aktiv.
+    // text má projít funkcí searchText(from:).
     static func search(_ text: String) async throws -> [Asset] {
         do {
-            let assets: [Asset] = try await supabase.from("asset")
-                .select()
-                // or: stačí, když platí jedna z podmínek. ilike nerozlišuje velká a malá
-                // písmena, * znamená „cokoli“ (jako % u LIKE v SQL).
-                .or("name.ilike.*\(text)*,symbol.ilike.\(text)*,isin.ilike.\(text)*")
-                .order("name")
-                .limit(resultLimit)
+            let assets: [Asset] = try await supabase
+                .rpc("search_assets", params: ["p_query": text])
                 .execute()
                 .value
             return sortedByRelevance(assets, for: text)
         } catch {
             throw AssetSearchError(error)
         }
+    }
+
+    // MARK: - Ceny ve výsledcích hledání
+
+    // Poslední ceny aktiv v korunách a jejich změna proti předchozímu dni. Pro všechny
+    // výsledky najednou jen dva dotazy: ceny z tabulky price_history a kurzy ČNB.
+    // Ceny jsou jen u aktiv, která už někdo v aplikaci drží (tabulku plní funkce prices).
+    // Serverová funkce se kvůli hledání nevolá – ubírala by z denního limitu EODHD.
+    static func quotes(for assets: [Asset]) async throws -> [Int: SearchQuote] {
+        guard !assets.isEmpty else { return [:] }
+        let since = DateOnly.calendar.date(byAdding: .day, value: -14, to: DateOnly.today) ?? DateOnly.today
+        let currencies = Set(assets.map { CurrencyConverter.cnbCurrency(for: $0.currency) }).subtracting(["CZK"])
+
+        // async let: oba dotazy běží zároveň.
+        async let priceRows: [PricePoint] = supabase.from("price_history")
+            .select("id_asset, price_date, close_price, fetched_at, source")
+            .in("id_asset", values: assets.map(\.id))
+            .gte("price_date", value: DateOnly.string(from: since))
+            .order("price_date", ascending: false)
+            .execute()
+            .value
+        async let rateRows = recentRates(for: Array(currencies), since: since)
+
+        let converter = CurrencyConverter(rates: try await rateRows)
+        // Ke každému aktivu dvě nejnovější ceny (řádky jsou od nejnovějšího dne).
+        var latestTwo: [Int: [PricePoint]] = [:]
+        for row in try await priceRows where (latestTwo[row.assetId]?.count ?? 0) < 2 {
+            latestTwo[row.assetId, default: []].append(row)
+        }
+
+        var quotes: [Int: SearchQuote] = [:]
+        for asset in assets {
+            guard let rows = latestTwo[asset.id], let latest = rows.first,
+                  let czk = converter.czk(latest.closePrice, currency: asset.currency, on: latest.priceDate) else {
+                continue
+            }
+            // Změna = (poslední cena − předchozí) / předchozí.
+            var change: Decimal?
+            if rows.count == 2, rows[1].closePrice > 0 {
+                change = (latest.closePrice - rows[1].closePrice) / rows[1].closePrice
+            }
+            quotes[asset.id] = SearchQuote(czkPrice: czk, change: change)
+        }
+        return quotes
+    }
+
+    // Kurzy ČNB zadaných měn za posledních pár týdnů (o týden víc než ceny, aby byl
+    // kurz i k nejstarší ceně po víkendu). Bez měn se na server nic neposílá.
+    private static func recentRates(for currencies: [String], since: Date) async throws -> [ExchangeRate] {
+        guard !currencies.isEmpty else { return [] }
+        let from = DateOnly.calendar.date(byAdding: .day, value: -7, to: since) ?? since
+        return try await supabase.from("exchange_rate")
+            .select("currency_code, rate_date, rate, amount")
+            .in("currency_code", values: currencies)
+            .gte("rate_date", value: DateOnly.string(from: from))
+            .order("rate_date")
+            .execute()
+            .value
     }
 
     // MARK: - Hledání na burzách (serverová funkce asset-search)
@@ -67,8 +120,8 @@ enum AssetService {
         }
     }
 
-    // Upraví text z hledacího pole: odstraní mezery na krajích a znaky, které mají
-    // v dotazu na databázi zvláštní význam (čárka, závorky, uvozovky, dvojtečka, * a %).
+    // Upraví text z hledacího pole: odstraní mezery na krajích a znaky, které v názvu,
+    // tickeru ani ISINu nebývají (čárka, závorky, uvozovky, dvojtečka, * a %).
     // Vrátí nil, když nic nezbude – pak se nehledá.
     static func searchText(from input: String) -> String? {
         let reserved: Set<Character> = [",", "(", ")", "\"", ":", "*", "%", "\\"]
@@ -80,18 +133,23 @@ enum AssetService {
     // Seřadí výsledky tak, aby nahoře byla nejlepší shoda: přesný ticker nebo ISIN,
     // pak ticker začínající textem, pak název začínající textem, nakonec ostatní.
     // Ve stejné skupině zůstává pořadí podle názvu, jak přišlo z databáze.
+    // Databáze řadí stejně; tady se navíc pozná zkrácený ticker kryptoměn („BTC“).
     static func sortedByRelevance(_ assets: [Asset], for text: String) -> [Asset] {
-        let query = text.lowercased()
+        // Malá písmena bez diakritiky, stejně jako hledá databáze („cez“ = „ČEZ“).
+        func normalized(_ value: String) -> String {
+            value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        }
+        let query = normalized(text)
 
         func rank(_ asset: Asset) -> Int {
-            let symbol = asset.symbol.lowercased()
-            if symbol == query || asset.displaySymbol.lowercased() == query || asset.isin?.lowercased() == query {
+            let symbol = normalized(asset.symbol)
+            if symbol == query || normalized(asset.displaySymbol) == query || asset.isin.map(normalized) == query {
                 return 0
             }
             if symbol.hasPrefix(query) {
                 return 1
             }
-            if asset.name.lowercased().hasPrefix(query) {
+            if normalized(asset.name).hasPrefix(query) {
                 return 2
             }
             return 3
@@ -107,6 +165,12 @@ enum AssetService {
             }
             .map(\.element)
     }
+}
+
+// Cena aktiva ve výsledcích hledání.
+struct SearchQuote {
+    let czkPrice: Decimal   // poslední cena v korunách
+    let change: Decimal?    // změna za den jako podíl (0,024 = 2,4 %), nil = předchozí cena chybí
 }
 
 // Chyby při hledání, každá se srozumitelnou českou hláškou.

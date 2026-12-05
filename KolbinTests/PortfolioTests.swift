@@ -56,6 +56,12 @@ final class PortfolioTests: XCTestCase {
                                       note: String(repeating: "a", count: 256))
         XCTAssertEqual(PortfolioService.validationError(for: longNote, existing: [], editingId: nil),
                        "Popis může mít nejvýš 255 znaků.")
+
+        // 41 emoji s barvou pleti: pro Swift 41 znaků, pro databázi 82 – název se nevejde.
+        let emojiName = PortfolioInput(name: String(repeating: "👍🏽", count: 41), brokerId: nil,
+                                       baseCurrency: "CZK", note: nil)
+        XCTAssertEqual(PortfolioService.validationError(for: emojiName, existing: [], editingId: nil),
+                       "Název může mít nejvýš 80 znaků.")
     }
 
     // Stejný název nejde použít dvakrát, ani když se liší jen velkými písmeny.

@@ -1,8 +1,8 @@
 import XCTest
 @testable import Kolbin
 
-// Testy zámku aplikace: kontrola PINu, počítadlo špatných pokusů, doba zamknutí
-// a hláška se správným tvarem slova „pokus“.
+// Testy zámku aplikace: kontrola PINu, počítadlo špatných pokusů, doba zamknutí,
+// ukládání do Keychain a hláška se správným tvarem slova „pokus“.
 // @MainActor: obrazovky a služba běží na hlavním vlákně, testy proto taky.
 @MainActor
 final class AppLockTests: XCTestCase {
@@ -67,6 +67,33 @@ final class AppLockTests: XCTestCase {
         let delay = AppLockService.LockDelay.oneMinute
         XCTAssertFalse(delay.shouldLock(leftAt: leftAt, now: leftAt.addingTimeInterval(59)))
         XCTAssertTrue(delay.shouldLock(leftAt: leftAt, now: leftAt.addingTimeInterval(60)))
+    }
+
+    // Posunutí hodin telefonu zpátky nesmí zámek obejít.
+    func testClockMovedBackLocks() {
+        let leftAt = Date()
+        let delay = AppLockService.LockDelay.fifteenMinutes
+        XCTAssertTrue(delay.shouldLock(leftAt: leftAt, now: leftAt.addingTimeInterval(-3600)))
+    }
+
+    // MARK: - Keychain
+
+    // Uložení přepíše starou hodnotu. Prázdný klíč se pozná, plný ne.
+    func testKeychainOverwritesAndReportsEmptyKey() throws {
+        let key = "test.keychain"
+        Keychain.delete(key)
+        // Po testu po sobě uklidit, ať dopadne jakkoli.
+        defer { Keychain.delete(key) }
+        XCTAssertTrue(Keychain.isEmpty(key))
+
+        try Keychain.save(Data("první".utf8), for: key)
+        try Keychain.save(Data("druhá".utf8), for: key)
+        XCTAssertFalse(Keychain.isEmpty(key))
+        XCTAssertEqual(Keychain.load(key), Data("druhá".utf8))
+
+        Keychain.delete(key)
+        XCTAssertNil(Keychain.load(key))
+        XCTAssertTrue(Keychain.isEmpty(key))
     }
 
     // MARK: - Hláška o zbývajících pokusech

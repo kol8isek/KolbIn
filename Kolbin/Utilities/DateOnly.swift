@@ -43,8 +43,10 @@ enum DateOnly {
     }
 
     // Dnešní den podle telefonu jako datum v pevné zóně (výchozí datum obchodu).
+    // Kalendář je gregoriánský v zóně telefonu. Calendar.current by mohl být i jiný
+    // (v buddhistickém kalendáři je rok 2569).
     static var today: Date {
-        let local = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        let local = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: Date())
         return calendar.date(from: local) ?? Date()
     }
 

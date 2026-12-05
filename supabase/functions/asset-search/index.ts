@@ -16,7 +16,8 @@
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 const DAILY_LIMIT = 50; // kolik hledání smí jeden uživatel za den
-const RESULT_LIMIT = 15; // kolik výsledků z EODHD
+const RESULT_LIMIT = 15; // kolik výsledků z EODHD při hledání
+const ADD_LIMIT = 500; // kolik výsledků se projde při přidání (víc EODHD nevrací)
 
 // Výsledek hledání v EODHD (názvy polí podle EODHD).
 type SearchHit = {
@@ -50,14 +51,33 @@ Deno.serve(async (req) => {
     return Response.json({ error: "Přihlášení neplatí." }, { status: 401 });
   }
 
-  let body: { query?: unknown; add?: { code?: unknown; exchange?: unknown } } = {};
+  // Hledaný text, nebo ticker a burza přidávaného aktiva.
+  let query = "";
+  let code = "";
+  let exchange = "";
   try {
-    body = await req.json();
+    const body = await req.json();
+    if (typeof body?.query === "string") query = body.query.trim();
+    if (typeof body?.add?.code === "string") code = body.add.code;
+    if (typeof body?.add?.exchange === "string") exchange = body.add.exchange;
   } catch {
     // Chybné tělo se ohlásí níže.
   }
+  const isSearch = query.length >= 2;
+  const isAdd = code !== "" && exchange !== "";
+  // Kontrola před započítáním, aby chybný požadavek neubíral z denního limitu.
+  if (!isSearch && !isAdd) {
+    return Response.json({ error: "Zadejte aspoň dva znaky." }, { status: 400 });
+  }
 
-  if (!(await countRequest(admin, userData.user.id, "search", DAILY_LIMIT))) {
+  let allowed: boolean;
+  try {
+    allowed = await countRequest(admin, userData.user.id, "search", DAILY_LIMIT);
+  } catch (error) {
+    console.error(error);
+    return Response.json({ error: "Hledání teď nejde použít." }, { status: 500 });
+  }
+  if (!allowed) {
     return Response.json(
       { error: "Dnešní limit hledání na burzách je vyčerpaný. Zkuste to prosím zítra." },
       { status: 429 },
@@ -72,28 +92,22 @@ Deno.serve(async (req) => {
 
   try {
     // Hledání.
-    if (typeof body.query === "string" && body.query.trim().length >= 2) {
-      const results = (await searchEodhd(apiKey, body.query.trim())).flatMap(toResult);
+    if (isSearch) {
+      const results = (await searchEodhd(apiKey, query, RESULT_LIMIT)).flatMap(toResult);
       return Response.json({ results });
     }
 
-    // Přidání vybraného aktiva.
-    const code = typeof body.add?.code === "string" ? body.add.code : "";
-    const exchange = typeof body.add?.exchange === "string" ? body.add.exchange : "";
-    if (code && exchange) {
-      // Údaje se ověří u EODHD: hledá se podle tickeru a musí existovat přesně
-      // tenhle ticker na téhle burze.
-      const hit = (await searchEodhd(apiKey, code))
-        .flatMap(toResult)
-        .find((result) => result.code === code && result.exchange === exchange);
-      if (!hit) {
-        return Response.json({ error: "Aktivum se na burze nepodařilo najít." }, { status: 404 });
-      }
-      const asset = await addAsset(admin, hit);
-      return Response.json({ asset });
+    // Přidání vybraného aktiva. Údaje se ověří u EODHD: hledá se podle tickeru a musí
+    // existovat přesně tenhle ticker na téhle burze. Stejný nebo podobný ticker bývá na
+    // mnoha burzách, proto se prochází víc výsledků než při hledání.
+    const hit = (await searchEodhd(apiKey, code, ADD_LIMIT))
+      .flatMap(toResult)
+      .find((result) => result.code === code && result.exchange === exchange);
+    if (!hit) {
+      return Response.json({ error: "Aktivum se na burze nepodařilo najít." }, { status: 404 });
     }
-
-    return Response.json({ error: "Zadejte aspoň dva znaky." }, { status: 400 });
+    const asset = await addAsset(admin, hit);
+    return Response.json({ asset });
   } catch (error) {
     console.error("Hledání aktiv selhalo:", error);
     return Response.json({ error: "Hledání se nepodařilo. Zkuste to prosím znovu." }, { status: 502 });
@@ -110,25 +124,20 @@ function adminClient(): SupabaseClient {
 }
 
 // Započítá volání do api_usage. Vrátí false, když je dnešní limit vyčerpaný.
+// Počítá databázová funkce count_api_request (supabase/sql/005) jedním příkazem,
+// takže ani dvě souběžná volání limit nepřekročí.
 async function countRequest(admin: SupabaseClient, userId: string, service: string, limit: number) {
-  const today = new Date().toISOString().slice(0, 10);
-  const { data } = await admin
-    .from("api_usage")
-    .select("request_count")
-    .eq("user_id", userId)
-    .eq("usage_date", today)
-    .eq("service", service)
-    .maybeSingle();
-  const count = data?.request_count ?? 0;
-  if (count >= limit) return false;
-  await admin
-    .from("api_usage")
-    .upsert({ user_id: userId, usage_date: today, service, request_count: count + 1 });
-  return true;
+  const { data, error } = await admin.rpc("count_api_request", {
+    p_user_id: userId,
+    p_service: service,
+    p_limit: limit,
+  });
+  if (error) throw new Error(`Započítání dotazu: ${error.message}`);
+  return data === true;
 }
 
-async function searchEodhd(apiKey: string, query: string): Promise<SearchHit[]> {
-  const url = `https://eodhd.com/api/search/${encodeURIComponent(query)}?api_token=${apiKey}&fmt=json&limit=${RESULT_LIMIT}`;
+async function searchEodhd(apiKey: string, query: string, limit: number): Promise<SearchHit[]> {
+  const url = `https://eodhd.com/api/search/${encodeURIComponent(query)}?api_token=${apiKey}&fmt=json&limit=${limit}`;
   const response = await fetch(url);
   if (!response.ok) {
     throw new Error(`EODHD hledání: ${response.status}`);
@@ -145,39 +154,62 @@ function toResult(hit: SearchHit): Result[] {
   else if (hit.Type === "ETF") assetType = "etf";
   else if (hit.Type === "FUND" || hit.Type === "Mutual Fund") assetType = "fund";
   if (!assetType || !hit.Code || !hit.Exchange || !hit.Currency) return [];
+  // Co by se nevešlo do tabulky asset, se nenabízí: uříznutý ticker by neměl cenu.
+  if (hit.Code.length > 20 || hit.Exchange.length > 20 || hit.Currency.length !== 3) return [];
   return [{
     code: hit.Code,
     exchange: hit.Exchange,
     name: hit.Name ?? hit.Code,
     asset_type: assetType,
-    currency: hit.Currency.toUpperCase(),
+    currency: currencyCode(hit.Currency),
     // ISIN má vždy 12 znaků; cokoli jiného se bere jako chybějící.
     isin: hit.ISIN && hit.ISIN.length === 12 ? hit.ISIN : null,
   }];
 }
 
-// Přidá aktivum do tabulky asset, nebo vrátí to, které už tam je
-// (stejný ISIN, u kryptoměn stejný symbol a burza).
+// Kód měny velkými písmeny. Pence se někdy píší „GBp“ (malé p = setiny libry);
+// prostým převodem na velká písmena by z nich byly libry a cena by vyšla 100× vyšší,
+// proto se převedou na kód pencí GBX, se kterým aplikace počítá.
+function currencyCode(currency: string): string {
+  return currency === "GBp" ? "GBX" : currency.toUpperCase();
+}
+
+// Přidá aktivum do tabulky asset, nebo vrátí to, které už tam je.
 async function addAsset(admin: SupabaseClient, hit: Result) {
-  const existing = hit.isin
-    ? await admin.from("asset").select().eq("isin", hit.isin).maybeSingle()
-    : await admin.from("asset").select().eq("symbol", hit.code).eq("exchange", hit.exchange).maybeSingle();
-  if (existing.data) return existing.data;
+  const existing = await findAsset(admin, hit);
+  if (existing) return existing;
 
   const { data, error } = await admin
     .from("asset")
     .insert({
       isin: hit.isin,
-      symbol: hit.code.slice(0, 20),
+      symbol: hit.code,
       name: hit.name.slice(0, 120),
       asset_type: hit.asset_type,
-      currency: hit.currency.slice(0, 3),
+      currency: hit.currency,
       exchange: hit.exchange,
       figi: hit.isin ? await figiForIsin(hit.isin) : null,
     })
     .select()
     .single();
-  if (error) throw new Error(error.message);
+  if (!error) return data;
+
+  // Mezitím mohl stejné aktivum přidat jiný uživatel – pak už v tabulce je.
+  const added = await findAsset(admin, hit);
+  if (added) return added;
+  throw new Error(error.message);
+}
+
+// Najde aktivum v tabulce podle ISINu, jinak podle symbolu a burzy. Vrátí null, když tam není.
+async function findAsset(admin: SupabaseClient, hit: Result) {
+  if (hit.isin) {
+    const { data } = await admin.from("asset").select().eq("isin", hit.isin).maybeSingle();
+    if (data) return data;
+  }
+  let bySymbol = admin.from("asset").select().eq("symbol", hit.code).eq("exchange", hit.exchange);
+  // Stejný symbol s jiným ISINem je jiné aktivum (ticker může převzít jiná firma).
+  if (hit.isin) bySymbol = bySymbol.is("isin", null);
+  const { data } = await bySymbol.maybeSingle();
   return data;
 }
 

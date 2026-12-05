@@ -11,12 +11,15 @@ Anthropic…) se nastavují v administraci jako Secrets.
 | Funkce | Co dělá | Krok |
 |---|---|---|
 | `delete-account` | smaže účet přihlášeného uživatele i se všemi daty | 1.5 |
-| `cnb-rates` | stáhne kurzy ČNB do tabulky `exchange_rate`; spouští ji plánovač, ne aplikace | 3.1 |
-| `prices` | poslední ceny aktiv z EODHD do `price_history` (historie jednou, pak jen chybějící dny a aktuální cena nejvýš jednou za 15 minut) | 3.2 |
+| `cnb-rates` | stáhne kurzy ČNB do tabulky `exchange_rate` (a doplní dny, kdy plánovač neběžel); spouští ji plánovač, ne aplikace | 3.1 |
+| `prices` | poslední ceny aktiv z EODHD do `price_history` (historie jednou celá, pak jednou denně poslední týden a aktuální cena nejvýš jednou za 15 minut) | 3.2 |
 | `asset-search` | hledání aktiv na burzách (EODHD) a jejich přidání do tabulky `asset` (FIGI z OpenFIGI) | 3.2 |
 
 Denní limity na uživatele (konstanty na začátku funkcí): `prices` 300 volání,
-`asset-search` 50 volání. Počítají se v tabulce `api_usage`.
+`asset-search` 50 volání. Počítají se v tabulce `api_usage` databázovou funkcí
+`count_api_request` ze souboru `supabase/sql/005_hledani_a_limity.sql` – jedním
+příkazem, takže limit nepřekročí ani souběžná volání. Funkce `prices` a `asset-search`
+proto potřebují, aby byl soubor 005 v databázi spuštěný.
 
 ## Nasazení na vývojový server (hostovaná Supabase)
 
@@ -88,6 +91,26 @@ Naplánované úlohy jsou vidět v **Integrations → Cron** (úloha `kurzy-cnb`
 
 Když funkce vrací chybu, důvod je v záložce **Logs** (např. `EODHD historie CEZ.PR: 403`
 znamená, že klíč daný titul nepokrývá).
+
+## Hledání bez diakritiky a limity (SQL 005)
+
+Soubor `supabase/sql/005_hledani_a_limity.sql` přidá dvě databázové funkce:
+`search_assets` (hledání v aplikaci – „cez“ najde „ČEZ“, přesný ticker je nahoře)
+a `count_api_request` (denní limity funkcí `prices` a `asset-search`). Pořadí je důležité:
+
+1. **SQL:** v SQL Editoru spusť `supabase/sql/005_hledani_a_limity.sql`.
+2. **Funkce:** teprve potom nasaď nové verze `prices`, `asset-search` a `cnb-rates`
+   (na stránce funkce **Deploy updates**). Bez souboru 005 by `prices`
+   a `asset-search` odpovídaly chybou 500 (v Logs `Započítání dotazu: …`).
+3. **Kontrola** v SQL Editoru (každý dotaz zvlášť):
+
+   ```sql
+   select symbol, name from public.search_assets('cez a');
+   select symbol, name from public.search_assets('aapl');
+   ```
+
+   První dotaz najde „ČEZ a.s.“ podle názvu bez diakritiky, druhý vrátí Apple jako
+   první řádek.
 
 ## Přechod na VPS
 

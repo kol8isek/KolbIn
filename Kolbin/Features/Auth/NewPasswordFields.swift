@@ -59,7 +59,7 @@ struct PasswordStrengthMeter: View {
                         .foregroundStyle(color)
                 }
                 Spacer(minLength: 8)
-                Text("min. 8 znaků · číslo · velké písmeno")
+                Text("min. 8 znaků · číslo · velké písmeno A–Z")
                     .textStyle(.descriptionRegular)
                     .foregroundStyle(Color(.textTertiary))
                     .multilineTextAlignment(.trailing)
@@ -75,13 +75,14 @@ struct PasswordStrengthMeter: View {
         case .weak: return "Slabé heslo"
         case .medium: return "Střední heslo"
         case .strong: return "Silné heslo"
+        case .tooLong: return "Příliš dlouhé heslo"
         }
     }
 
     private var color: Color {
         switch strength.level {
         case .empty: return Color(.textTertiary)
-        case .weak: return Color(.statusNegative)
+        case .weak, .tooLong: return Color(.statusNegative)
         case .medium: return Color(.statusWarning)
         case .strong: return Color(.statusPositive)
         }

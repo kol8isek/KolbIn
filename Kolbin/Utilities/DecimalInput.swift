@@ -18,6 +18,32 @@ enum DecimalInput {
         return Decimal(string: normalized, locale: Locale(identifier: "en_US_POSIX"))
     }
 
+    // Proč se číslo nevejde do sloupce databáze.
+    enum SizeProblem: Equatable {
+        case tooManyDecimals  // víc desetinných míst, než sloupec uloží
+        case tooLarge         // příliš mnoho číslic před desetinnou čárkou
+    }
+
+    // Vejde se číslo do sloupce databáze typu numeric(precision, scale)? Takový sloupec
+    // uloží nejvýš `scale` desetinných míst a `precision − scale` číslic před čárkou.
+    // Delší desetinnou část by databáze potichu zaokrouhlila a velké číslo odmítla,
+    // proto formulář čísla zkontroluje předem. Vrátí nil, když se číslo vejde.
+    static func sizeProblem(_ value: Decimal, precision: Int, scale: Int) -> SizeProblem? {
+        // Zaokrouhlení na `scale` desetinných míst. Když se tím číslo změní,
+        // mělo jich víc.
+        var original = value
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &original, scale, .plain)
+        if rounded != value {
+            return .tooManyDecimals
+        }
+        // Např. numeric(18,8): před čárkou nejvýš 10 číslic, číslo tedy musí být menší než 10¹⁰.
+        if value >= pow(Decimal(10), precision - scale) {
+            return .tooLarge
+        }
+        return nil
+    }
+
     // Číslo → text do pole formuláře podle nastavení telefonu, bez mezer mezi tisíci:
     // 232.15 → „232,15“. Zobrazí až 8 desetinných míst (tolik jich ukládá databáze).
     static func text(_ value: Decimal, locale: Locale = .current) -> String {

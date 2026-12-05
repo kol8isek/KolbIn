@@ -1,18 +1,22 @@
 import SwiftUI
 
-// Záložka Portfolia: seznam účtů u brokerů.
+// Záložka Portfolia: souhrn všech účtů a seznam účtů u brokerů s jejich hodnotou.
 // Účet jde přidat (+ nahoře nebo tlačítkem pod seznamem), klepnutím otevřít Detail účtu
-// a podržením karty upravit nebo smazat. Stažením seznamu dolů se účty načtou znovu.
-// Souhrnná karta, hodnoty, grafy a přepínač Účty | Všechny pozice | Složení přibudou
-// v krocích 2.4, 4.x a 4.4, až budou transakce a ceny.
+// a podržením karty upravit nebo smazat. Stažením seznamu dolů se načtou znovu účty,
+// transakce, ceny i kurzy. Grafy a přepínač Účty | Všechny pozice | Složení přibudou
+// v krocích 4.x a 4.4.
 struct PortfoliosView: View {
     @Environment(PortfolioService.self) private var service
+    @Environment(TransactionService.self) private var transactionService
+    @Environment(MarketDataService.self) private var marketData
 
     @State private var isCreating = false
     // Účet otevřený ve formuláři pro úpravu (nil = formulář není otevřený).
     @State private var editedPortfolio: Portfolio?
     // Účet, u kterého se čeká na potvrzení smazání.
     @State private var portfolioToDelete: Portfolio?
+    // Velikost textu nastavená v telefonu (Dynamic Type).
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         NavigationStack {
@@ -53,11 +57,21 @@ struct PortfoliosView: View {
                 } message: {
                     Text(service.loadError ?? "")
                 }
-                // Účty se načtou při prvním otevření záložky.
+                // Účty a transakce se načtou při prvním otevření záložky. Dva .task
+                // běží souběžně, takže se na sebe nečeká.
                 .task {
                     if !service.hasLoaded {
                         await service.load()
                     }
+                }
+                .task {
+                    if !transactionService.hasLoaded {
+                        await transactionService.load()
+                    }
+                }
+                // Ceny a kurzy po každé změně transakcí, stejně jako v Detailu účtu.
+                .task(id: transactionService.transactions) {
+                    await marketData.load(for: transactionService.transactions, assets: transactionService.assets)
                 }
         }
     }
@@ -102,15 +116,34 @@ struct PortfoliosView: View {
     }
 
     private var list: some View {
-        ScrollView {
+        // Souhrn každého účtu z jeho transakcí a souhrn všech účtů dohromady.
+        let summaries = transactionService.hasLoaded
+            ? PositionCalculator.summaries(transactions: transactionService.transactions,
+                                           assets: transactionService.assets,
+                                           prices: marketData.prices,
+                                           converter: marketData.converter)
+            : [:]
+        let total = PositionCalculator.combined(Array(summaries.values))
+        let isLoadingTransactions = !transactionService.hasLoaded && transactionService.loadError == nil
+
+        return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text(countText)
+                Text(countText(total))
                     .textStyle(.descriptionRegular)
                     .foregroundStyle(Color(.textSecondary))
 
+                if let loadError = transactionService.loadError, !transactionService.hasLoaded {
+                    transactionsErrorCard(loadError)
+                } else if !summaries.isEmpty {
+                    summaryCard(total, isWaiting: isWaitingForPrices(total))
+                }
+
                 ForEach(service.portfolios) { portfolio in
+                    let summary = summaries[portfolio.id]
                     NavigationLink(value: portfolio) {
-                        PortfolioCard(portfolio: portfolio, broker: service.broker(for: portfolio))
+                        PortfolioCard(portfolio: portfolio, broker: service.broker(for: portfolio),
+                                      summary: summary,
+                                      isWaiting: isLoadingTransactions || summary.map(isWaitingForPrices) == true)
                     }
                     .buttonStyle(PressableButtonStyle())
                     // Menu po podržení prstu na kartě.
@@ -130,14 +163,114 @@ struct PortfoliosView: View {
             .padding(.bottom, 24)
         }
         .refreshable {
-            await service.load()
+            // Vlastní úloha (Task): SwiftUI obnovení stažením někdy přeruší a s ním by se
+            // zrušily i rozběhnuté dotazy na server. force: zeptat se serveru i na ceny
+            // a kurzy, které má telefon čerstvé.
+            await Task {
+                await service.load()
+                await transactionService.load()
+                await marketData.load(for: transactionService.transactions,
+                                      assets: transactionService.assets, force: true)
+            }.value
         }
     }
 
-    // „1 účet“, „3 účty“, „5 účtů“. Číslo se formátuje podle nastavení telefonu.
-    private var countText: String {
+    // Při prvním načítání ještě chybí ceny nebo kurzy a čísla by byla jen částečná.
+    private func isWaitingForPrices(_ summary: PortfolioSummary) -> Bool {
+        marketData.isLoading && (!summary.positionsWithoutPrice.isEmpty || !summary.missingRates.isEmpty)
+    }
+
+    // „3 účty · 24 aktiv“. Aktiva se počítají jen držená a každé jednou, i když je ve více
+    // účtech. Číslo se formátuje podle nastavení telefonu.
+    private func countText(_ total: PortfolioSummary) -> String {
         let count = service.portfolios.count
-        return "\(count.formatted()) \(czechPlural(count, one: "účet", few: "účty", many: "účtů"))"
+        var text = "\(count.formatted()) \(czechPlural(count, one: "účet", few: "účty", many: "účtů"))"
+        let assetCount = Set(total.positions.filter { $0.quantity > 0 }.map(\.asset.id)).count
+        if assetCount > 0 {
+            text += " · \(assetCount.formatted()) \(czechPlural(assetCount, one: "aktivum", few: "aktiva", many: "aktiv"))"
+        }
+        return text
+    }
+
+    // MARK: - Souhrn všech účtů
+
+    // Karta z Figmy: celková hodnota v korunách, zisk od nákupu v procentech
+    // a dlaždice Nerealizovaný, Realizovaný a Dividendy za letošní rok.
+    private func summaryCard(_ total: PortfolioSummary, isWaiting: Bool) -> some View {
+        let year = DateOnly.calendar.component(.year, from: DateOnly.today)
+
+        return Card(spacing: 16) {
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Celková hodnota")
+                        .textStyle(.textRegular)
+                        .foregroundStyle(Color(.textSecondary))
+                    if isWaiting {
+                        ProgressView()
+                            .frame(height: 48)
+                    } else {
+                        Text(total.value, format: .currency(code: "CZK").precision(.fractionLength(0)))
+                            .textStyle(.numberHero)
+                            .foregroundStyle(Color(.textPrimary))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .numberTransition(value: total.value)
+                    }
+                }
+                Spacer(minLength: 0)
+                if !isWaiting, let percent = total.unrealizedPercent {
+                    ProfitPercentBadge(percent: percent)
+                }
+            }
+
+            if !isWaiting {
+                // Tři dlaždice vedle sebe; při největším písmu (pro zrakově postižené)
+                // by se nevešly, proto jsou pod sebou.
+                let layout = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: 8))
+                    : AnyLayout(HStackLayout(spacing: 8))
+                layout {
+                    StatTile(title: "Nerealizovaný", value: total.unrealizedProfit, isProfit: true, isCompact: true)
+                    StatTile(title: "Realizovaný \(year)", value: total.realizedProfitByYear[year] ?? 0,
+                             isProfit: true, isCompact: true)
+                    StatTile(title: "Dividendy \(year)", value: total.dividendsByYear[year] ?? 0, isCompact: true)
+                }
+
+                // Neúplná čísla: podrobnosti jsou v detailu účtu.
+                if let notice = incompleteNotice(total) {
+                    Label(notice, systemImage: "exclamationmark.triangle.fill")
+                        .textStyle(.descriptionRegular)
+                        .foregroundStyle(Color(.textSecondary))
+                }
+            }
+        }
+    }
+
+    // Upozornění pod souhrnem, když čísla nejsou úplná, jinak nil.
+    private func incompleteNotice(_ total: PortfolioSummary) -> String? {
+        if let loadError = marketData.loadError {
+            return loadError
+        }
+        if !total.positionsWithoutPrice.isEmpty || !total.missingRates.isEmpty {
+            return "Některé ceny nebo kurzy chybí, součet není úplný. Podrobnosti jsou v detailu účtu."
+        }
+        return nil
+    }
+
+    // Transakce se nepodařilo načíst – bez nich nejde spočítat hodnotu účtů.
+    private func transactionsErrorCard(_ message: String) -> some View {
+        Card {
+            Label("Hodnotu účtů se nepodařilo spočítat", systemImage: "exclamationmark.triangle")
+                .textStyle(.textBold)
+                .foregroundStyle(Color(.textPrimary))
+            Text(message)
+                .textStyle(.textRegular)
+                .foregroundStyle(Color(.textSecondary))
+            Button("Zkusit znovu") {
+                Task { await transactionService.load() }
+            }
+            .buttonStyle(AppButtonStyle(.secondary))
+        }
     }
 
     // Tlačítko s čárkovaným okrajem pod seznamem, jako ve Figmě. Import výpisu

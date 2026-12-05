@@ -1,6 +1,7 @@
 import SwiftUI
 
-// Číselná klávesnice a tečky pro zadávání PINu (Vytvoření PINu, Odemknutí).
+// Číselná klávesnice a tečky pro zadávání PINu (Vytvoření PINu, Odemknutí)
+// a rozložení celé obrazovky se zadáním PINu (PINEntryLayout, na konci souboru).
 //
 //     PINDots(filledCount: pin.count, shakes: wrongAttempts)
 //     NumberPad(onDigit: { pin.append(String($0)) }, onDelete: { pin.removeLast() })
@@ -138,6 +139,71 @@ struct NumberPad: View {
             Circle()
                 .fill(.white.opacity(0.12))
                 .overlay { Circle().strokeBorder(.white.opacity(0.18), lineWidth: 1) }
+        }
+    }
+}
+
+// Rozložení obrazovky se zadáním PINu: nadpis, popis, tečky, místo pro chybu a klávesnice
+// dole. Používá ho Vytvoření PINu i ověření PINem před smazáním účtu.
+struct PINEntryLayout: View {
+    let title: String
+    let subtitle: String
+    let filledCount: Int
+    let errorMessage: String?
+    let shakes: Int
+    let onDigit: (Int) -> Void
+    let onDelete: () -> Void
+
+    var body: some View {
+        // Obsah je v ScrollView, aby se dal posunout, když se na malý iPhone s velkým písmem
+        // nevejde. minHeight = výška obrazovky: když se vejde, klávesnice zůstane dole.
+        // maxWidth: .infinity roztáhne obsah na celou šířku, takže je na středu
+        // (bez něj by byl úzký jako klávesnice a přilepený k levému okraji).
+        // GeometryReader zjistí, kolik místa je k dispozici.
+        GeometryReader { proxy in
+            ScrollView {
+                content
+                    .padding(.horizontal, 24)
+                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+            }
+            // Posouvat jde, jen když se obsah nevejde (jinak se obrazovka ani nehne).
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .background(Color(.bgCanvas))
+    }
+
+    private var content: some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 10) {
+                Text(title)
+                    .textStyle(.heading1)
+                    .foregroundStyle(Color(.textPrimary))
+                    .accessibilityAddTraits(.isHeader)
+                Text(subtitle)
+                    .textStyle(.textRegular)
+                    .foregroundStyle(Color(.textSecondary))
+                    .multilineTextAlignment(.center)
+            }
+            .padding(.top, 16)
+
+            PINDots(filledCount: filledCount, shakes: shakes)
+                .padding(.top, 40)
+
+            // Místo pro chybu je vyhrazené pořád, aby se klávesnice neposouvala.
+            Group {
+                if let errorMessage {
+                    FormErrorText(errorMessage)
+                        .fixedSize()
+                } else {
+                    Text(" ").textStyle(.descriptionRegular)
+                }
+            }
+            .padding(.top, 16)
+
+            Spacer(minLength: 16)
+
+            NumberPad(onDigit: onDigit, onDelete: onDelete)
+                .padding(.bottom, 16)
         }
     }
 }

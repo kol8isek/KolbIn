@@ -84,14 +84,20 @@ struct PortfolioDetailView: View {
         // (server může u nového aktiva chvíli stahovat jeho historii).
         let isWaitingForPrices = marketData.isLoading
             && (summary.positions.contains { $0.price == nil } || !summary.missingRates.isEmpty)
+        // Bez transakcí není z čeho počítat: buď se ještě načítají, nebo se načíst nepodařily.
+        let isWaiting = transactionService.hasLoaded ? isWaitingForPrices : transactionService.loadError == nil
 
         return ScrollView {
             VStack(spacing: 24) {
-                header(portfolio, summary: summary, isWaitingForPrices: isWaitingForPrices)
+                header(portfolio, summary: summary, isWaiting: isWaiting)
 
-                if transactions.isEmpty {
+                if !transactionService.hasLoaded {
+                    if let loadError = transactionService.loadError {
+                        loadErrorCard(loadError)
+                    }
+                } else if transactions.isEmpty {
                     emptyCard
-                } else if !isWaitingForPrices {
+                } else if !isWaiting {
                     // Částky a pozice až s načtenými cenami a kurzy (během načítání
                     // je v hlavičce kolečko).
                     warnings(summary)
@@ -127,7 +133,7 @@ struct PortfolioDetailView: View {
 
     // MARK: - Hlavička
 
-    private func header(_ portfolio: Portfolio, summary: PortfolioSummary, isWaitingForPrices: Bool) -> some View {
+    private func header(_ portfolio: Portfolio, summary: PortfolioSummary, isWaiting: Bool) -> some View {
         let broker = service.broker(for: portfolio)
         let date = portfolio.createdAt.formatted(date: .numeric, time: .omitted)
         let subtitle = (portfolio.detailParts(broker: broker) + ["založeno \(date)"]).joined(separator: " · ")
@@ -135,10 +141,10 @@ struct PortfolioDetailView: View {
         return VStack(spacing: 10) {
             PortfolioLogo(portfolio: portfolio, broker: broker, size: 64)
 
-            if isWaitingForPrices {
+            if isWaiting {
                 ProgressView()
                     .frame(height: 48)
-            } else {
+            } else if transactionService.hasLoaded {
                 // Hodnota účtu v korunách, celá čísla jako ve Figmě.
                 Text(summary.value, format: .currency(code: "CZK").precision(.fractionLength(0)))
                     .textStyle(.numberHero)
@@ -179,7 +185,23 @@ struct PortfolioDetailView: View {
         .accessibilityLabel(Text("Zisk od nákupu \(profit.formatted(.currency(code: "CZK").precision(.fractionLength(0)).sign(strategy: .always()))), \(percent.formatted(.percent.precision(.fractionLength(1)).sign(strategy: .always())))"))
     }
 
-    // MARK: - Prázdný účet a upozornění
+    // MARK: - Prázdný účet, chyba a upozornění
+
+    // Transakce se nepodařilo načíst. Nula místo hodnoty by vypadala, jako by účet nic neměl.
+    private func loadErrorCard(_ message: String) -> some View {
+        Card {
+            Label("Transakce se nepodařilo načíst", systemImage: "exclamationmark.triangle")
+                .textStyle(.textBold)
+                .foregroundStyle(Color(.textPrimary))
+            Text(message)
+                .textStyle(.textRegular)
+                .foregroundStyle(Color(.textSecondary))
+            Button("Zkusit znovu") {
+                Task { await transactionService.load() }
+            }
+            .buttonStyle(AppButtonStyle(.secondary))
+        }
+    }
 
     private var emptyCard: some View {
         Card {
@@ -209,7 +231,8 @@ struct PortfolioDetailView: View {
 
     private func warningMessages(_ summary: PortfolioSummary) -> [String] {
         var messages: [String] = []
-        if let loadError = marketData.loadError {
+        // Nepovedené obnovení. Bez internetu selže obojí, stačí jedna hláška.
+        if let loadError = marketData.loadError ?? transactionService.loadError {
             messages.append(loadError)
         }
         let withoutPrice = summary.positionsWithoutPrice.map(\.asset.name)

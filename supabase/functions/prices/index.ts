@@ -5,10 +5,12 @@
 // 15 minut. Funkce se na EODHD obrátí, jen když v tabulce chybí čerstvá data:
 //   - aktivum bez historie (nebo jen s testovacími cenami): stáhne jednou celou
 //     historii od roku 2020, potom se už stahuje jen to, co chybí,
-//   - chybějící dny od poslední uložené ceny: doplní je,
+//   - první dotaz dne: doplní chybějící dny a znovu stáhne poslední týden, protože cena
+//     uložená během obchodního dne ještě nebyla zavírací,
 //   - aktuální ceny: jedním dávkovým dotazem pro všechna zastaralá aktiva
 //     (dnešní řádek se během obchodního dne přepisuje poslední známou cenou).
 // Každé volání se započítá do denního limitu uživatele (tabulka api_usage).
+// Poslední ceny všech aktiv se z tabulky čtou jedním dotazem.
 //
 // Tajné proměnné: EODHD_API_KEY (klíč k EODHD). Adresu a tajný klíč projektu
 // předává Supabase sama.
@@ -21,9 +23,19 @@ const FRESH_MINUTES = 15; // jak dlouho je cena čerstvá
 const DAILY_LIMIT = 300; // kolik volání smí jeden uživatel za den
 const MAX_ASSETS = 50; // kolik aktiv najednou
 const BATCH_SIZE = 15; // kolik tickerů v jednom dávkovém dotazu na EODHD
+const REFRESH_DAYS = 7; // kolik posledních dní se jednou denně stáhne znovu
+const LOOKBACK_DAYS = 14; // jak daleko do minulosti se hledá poslední cena (jako v aplikaci)
 
 type Asset = { id_asset: number; symbol: string; exchange: string | null };
-type Price = { id_asset: number; price_date: string; close_price: number };
+
+// Řádek tabulky price_history.
+type Price = {
+  id_asset: number;
+  price_date: string; // „2026-12-01“
+  close_price: number;
+  source: string;
+  fetched_at: string;
+};
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") {
@@ -51,7 +63,14 @@ Deno.serve(async (req) => {
     return Response.json({ error: "Chybí seznam aktiv." }, { status: 400 });
   }
 
-  if (!(await countRequest(admin, userData.user.id, "prices", DAILY_LIMIT))) {
+  let allowed: boolean;
+  try {
+    allowed = await countRequest(admin, userData.user.id, "prices", DAILY_LIMIT);
+  } catch (error) {
+    console.error(error);
+    return Response.json({ error: "Ceny teď nejde stáhnout." }, { status: 500 });
+  }
+  if (!allowed) {
     return Response.json(
       { error: "Dnešní limit dotazů na ceny je vyčerpaný. Zkuste to prosím zítra." },
       { status: 429 },
@@ -71,18 +90,8 @@ Deno.serve(async (req) => {
       .in("id_asset", assetIds);
     if (error) throw new Error(error.message);
 
-    // Poslední uložená cena každého aktiva.
-    const latest = new Map<number, Price & { fetched_at: string; source: string }>();
-    for (const asset of assets as Asset[]) {
-      const { data } = await admin
-        .from("price_history")
-        .select("id_asset, price_date, close_price, fetched_at, source")
-        .eq("id_asset", asset.id_asset)
-        .order("price_date", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (data) latest.set(asset.id_asset, data);
-    }
+    // Poslední uložená cena každého aktiva (jeden dotaz pro všechna).
+    const latest = await latestPrices(admin, assetIds);
 
     // Zastaralá aktiva: bez ceny, jen s testovací cenou, nebo cena starší než 15 minut.
     const freshSince = Date.now() - FRESH_MINUTES * 60 * 1000;
@@ -91,35 +100,33 @@ Deno.serve(async (req) => {
       return !row || row.source === "test" || Date.parse(row.fetched_at) < freshSince;
     });
 
-    // Historie: jednou celá, potom jen chybějící dny.
+    // Historie: jednou celá, potom při prvním dotazu dne chybějící dny a poslední týden.
+    // Aktivum, které nemá cenu ani za posledních 14 dní, se bere jako aktivum bez
+    // historie – stáhne se celá znovu (u EODHD to stojí stejně jako kratší úsek).
     for (const asset of stale) {
       const row = latest.get(asset.id_asset);
+      let saved: Price | null = null;
       if (!row || row.source === "test") {
-        const saved = await saveHistory(admin, apiKey, asset, HISTORY_FROM);
+        saved = await saveHistory(admin, apiKey, asset, HISTORY_FROM);
         if (saved) {
           // Testovací ceny se nahradí skutečnými.
           await admin.from("price_history").delete().eq("id_asset", asset.id_asset).eq("source", "test");
         }
-      } else if (row.price_date < lastExpectedDay(asset)) {
-        await saveHistory(admin, apiKey, asset, addDays(row.price_date, 1));
+      } else if (isoDay(new Date(row.fetched_at)) < todayIso()) {
+        saved = await saveHistory(admin, apiKey, asset, addDays(row.price_date, -REFRESH_DAYS));
       }
+      if (saved) latest.set(asset.id_asset, saved);
     }
 
     // Aktuální ceny dávkově (EODHD real-time, zpožděné asi o 15 minut).
-    await saveCurrentPrices(admin, apiKey, stale);
+    await saveCurrentPrices(admin, apiKey, stale, latest);
 
-    // Odpověď: poslední cena každého požadovaného aktiva.
-    const prices: Price[] = [];
-    for (const asset of assets as Asset[]) {
-      const { data } = await admin
-        .from("price_history")
-        .select("id_asset, price_date, close_price")
-        .eq("id_asset", asset.id_asset)
-        .order("price_date", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (data) prices.push(data);
-    }
+    // Odpověď: poslední cena každého požadovaného aktiva (znovu jedním dotazem).
+    const prices = [...(await latestPrices(admin, assetIds)).values()].map((row) => ({
+      id_asset: row.id_asset,
+      price_date: row.price_date,
+      close_price: row.close_price,
+    }));
     return Response.json({ prices });
   } catch (error) {
     console.error("Stažení cen selhalo:", error);
@@ -137,34 +144,55 @@ function adminClient(): SupabaseClient {
 }
 
 // Započítá volání do api_usage. Vrátí false, když je dnešní limit vyčerpaný.
+// Počítá databázová funkce count_api_request (supabase/sql/005) jedním příkazem,
+// takže ani dvě souběžná volání limit nepřekročí.
 async function countRequest(admin: SupabaseClient, userId: string, service: string, limit: number) {
-  const today = todayIso();
-  const { data } = await admin
-    .from("api_usage")
-    .select("request_count")
-    .eq("user_id", userId)
-    .eq("usage_date", today)
-    .eq("service", service)
-    .maybeSingle();
-  const count = data?.request_count ?? 0;
-  if (count >= limit) return false;
-  await admin
-    .from("api_usage")
-    .upsert({ user_id: userId, usage_date: today, service, request_count: count + 1 });
-  return true;
+  const { data, error } = await admin.rpc("count_api_request", {
+    p_user_id: userId,
+    p_service: service,
+    p_limit: limit,
+  });
+  if (error) throw new Error(`Započítání dotazu: ${error.message}`);
+  return data === true;
 }
 
-// Stáhne denní ceny aktiva od zadaného dne a uloží je. Vrátí počet uložených dní.
-async function saveHistory(admin: SupabaseClient, apiKey: string, asset: Asset, from: string) {
-  const url = `${EODHD_URL}/eod/${ticker(asset)}?api_token=${apiKey}&fmt=json&from=${from}`;
-  const response = await fetch(url);
+// Poslední cena každého z aktiv za posledních 14 dní – jeden dotaz pro všechna aktiva.
+// Řádky jsou od nejnovějšího dne, ke každému aktivu se vezme první. Aktivum bez ceny
+// v tomhle období ve výsledku chybí. (50 aktiv × 14 dní se vejde do 1000 řádků,
+// které server vrátí najednou.)
+async function latestPrices(admin: SupabaseClient, assetIds: number[]) {
+  const { data, error } = await admin
+    .from("price_history")
+    .select("id_asset, price_date, close_price, source, fetched_at")
+    .in("id_asset", assetIds)
+    .gte("price_date", addDays(todayIso(), -LOOKBACK_DAYS))
+    .order("price_date", { ascending: false });
+  if (error) throw new Error(error.message);
+  const latest = new Map<number, Price>();
+  for (const row of data as Price[]) {
+    if (!latest.has(row.id_asset)) latest.set(row.id_asset, row);
+  }
+  return latest;
+}
+
+// Stáhne denní ceny aktiva od zadaného dne a uloží je. Vrátí nejnovější z nich,
+// nebo null, když EODHD žádnou nemá.
+async function saveHistory(
+  admin: SupabaseClient,
+  apiKey: string,
+  asset: Asset,
+  from: string,
+): Promise<Price | null> {
+  const symbol = encodeURIComponent(ticker(asset));
+  const response = await fetch(`${EODHD_URL}/eod/${symbol}?api_token=${apiKey}&fmt=json&from=${from}`);
   if (!response.ok) {
     console.error(`EODHD historie ${ticker(asset)}: ${response.status}`);
-    return 0;
+    return null;
   }
+  // Dny jsou od nejstaršího.
   const days: { date: string; close: number }[] = await response.json();
   const fetchedAt = new Date().toISOString();
-  const rows = days
+  const rows: Price[] = days
     .filter((day) => typeof day.close === "number")
     .map((day) => ({
       id_asset: asset.id_asset,
@@ -179,12 +207,18 @@ async function saveHistory(admin: SupabaseClient, apiKey: string, asset: Asset, 
       .upsert(rows.slice(start, start + 1000), { onConflict: "id_asset,price_date" });
     if (error) throw new Error(error.message);
   }
-  return rows.length;
+  return rows.at(-1) ?? null;
 }
 
 // Aktuální ceny zastaralých aktiv: jeden dotaz na EODHD pro až 15 tickerů.
 // Když dávka selže (např. jeden ticker klíč nepokrývá), zkusí se tickery po jednom.
-async function saveCurrentPrices(admin: SupabaseClient, apiKey: string, assets: Asset[]) {
+// latest = poslední uložená cena každého aktiva.
+async function saveCurrentPrices(
+  admin: SupabaseClient,
+  apiKey: string,
+  assets: Asset[],
+  latest: Map<number, Price>,
+) {
   const quotes: { code: string; timestamp: number; close: number | string }[] = [];
   for (let start = 0; start < assets.length; start += BATCH_SIZE) {
     const batch = assets.slice(start, start + BATCH_SIZE);
@@ -202,13 +236,20 @@ async function saveCurrentPrices(admin: SupabaseClient, apiKey: string, assets: 
   const rows = quotes
     // „NA“ = cena není k dispozici.
     .filter((quote) => typeof quote.close === "number" && typeof quote.timestamp === "number")
-    .flatMap((quote) => {
+    .flatMap((quote): Price[] => {
       const asset = assets.find((item) => ticker(item) === quote.code);
       if (!asset) return [];
+      // Den obchodu podle času poslední ceny (UTC).
+      const date = isoDay(new Date(quote.timestamp * 1000));
+      const stored = latest.get(asset.id_asset);
+      if (stored && isClosingPrice(stored) && date <= stored.price_date) {
+        // Od zavření burzy se neobchodovalo: zavírací cena se nepřepisuje, jen se u ní
+        // obnoví čas stažení, aby se na EODHD 15 minut nikdo neptal znovu.
+        return [{ ...stored, fetched_at: fetchedAt }];
+      }
       return [{
         id_asset: asset.id_asset,
-        // Den obchodu podle času poslední ceny (UTC).
-        price_date: new Date(quote.timestamp * 1000).toISOString().slice(0, 10),
+        price_date: date,
         close_price: quote.close as number,
         source: "eodhd",
         fetched_at: fetchedAt,
@@ -223,7 +264,7 @@ async function saveCurrentPrices(admin: SupabaseClient, apiKey: string, assets: 
 // Dotaz na aktuální ceny. Vrátí null, když EODHD odpoví chybou.
 async function fetchQuotes(apiKey: string, tickers: string[]) {
   if (tickers.length === 0) return [];
-  const [first, ...others] = tickers;
+  const [first, ...others] = tickers.map(encodeURIComponent);
   const extra = others.length > 0 ? `&s=${others.join(",")}` : "";
   const response = await fetch(`${EODHD_URL}/real-time/${first}?api_token=${apiKey}&fmt=json${extra}`);
   if (!response.ok) {
@@ -240,24 +281,23 @@ function ticker(asset: Asset) {
   return `${asset.symbol}.${asset.exchange ?? "US"}`;
 }
 
-function todayIso() {
-  return new Date().toISOString().slice(0, 10);
+// Je to skutečná zavírací cena? Ano, když se stáhla až po skončení dne obchodu.
+// Cena stažená ještě ten den se může změnit.
+function isClosingPrice(price: Price) {
+  return price.source !== "test" && isoDay(new Date(price.fetched_at)) > price.price_date;
 }
 
-function addDays(isoDate: string, days: number) {
-  const date = new Date(`${isoDate}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
+// Den v UTC jako text „2026-12-01“. Takové texty jdou porovnávat pomocí < a >.
+function isoDay(date: Date) {
   return date.toISOString().slice(0, 10);
 }
 
-// Poslední den před dneškem, za který by už měla být uložená cena: u kryptoměn
-// (obchodují se každý den) včerejšek, u ostatních poslední pracovní den.
-// Svátky se neřeší – kvůli nim se nanejvýš jednou zbytečně zeptá EODHD.
-function lastExpectedDay(asset: Asset) {
-  let day = addDays(todayIso(), -1);
-  if (asset.exchange === "CC") return day;
-  while ([0, 6].includes(new Date(`${day}T00:00:00Z`).getUTCDay())) {
-    day = addDays(day, -1);
-  }
-  return day;
+function todayIso() {
+  return isoDay(new Date());
+}
+
+function addDays(day: string, count: number) {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + count);
+  return isoDay(date);
 }

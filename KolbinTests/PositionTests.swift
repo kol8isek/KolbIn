@@ -36,6 +36,15 @@ final class PositionTests: XCTestCase {
         XCTAssertEqual(converter.czk(2500, currency: "GBX", on: day("2026-11-20")), 700)
     }
 
+    // Agorot (ILA, Tel Aviv) a centy (ZAC, Johannesburg) se počítají přes hlavní měnu stejně jako pence.
+    func testOtherSubunitsAreConvertedThroughMainCurrency() {
+        let converter = CurrencyConverter(rates: [rate("ILS", "2026-11-20", "6"), rate("ZAR", "2026-11-20", "1.2")])
+        XCTAssertEqual(converter.czk(1000, currency: "ILA", on: day("2026-11-20")), 60)
+        XCTAssertEqual(converter.czk(1000, currency: "ZAC", on: day("2026-11-20")), 12)
+        XCTAssertEqual(CurrencyConverter.cnbCurrency(for: "GBX"), "GBP")
+        XCTAssertEqual(CurrencyConverter.cnbCurrency(for: "USD"), "USD")
+    }
+
     func testMissingRateReturnsNil() {
         let converter = CurrencyConverter(rates: [rate("USD", "2026-11-20", "23")])
         XCTAssertNil(converter.czk(10, currency: "USD", on: day("2026-11-19")))
@@ -95,6 +104,89 @@ final class PositionTests: XCTestCase {
         XCTAssertEqual(summary.positions.count, 1)
         XCTAssertTrue(summary.positions[0].hasOversell)
         XCTAssertEqual(summary.positions[0].quantity, 0)
+        // Do zisku jde jen kus, který uživatel měl: 150 − 100. Zbylé dva kusy ne.
+        XCTAssertEqual(summary.realizedProfit, 50)
+    }
+
+    // Prodej aktiva, které uživatel vůbec nemá, zisk nezmění.
+    func testSellWithoutAnyBuyHasNoProfit() {
+        let summary = calculate([sell("2026-11-05", quantity: 2, price: 150)])
+        XCTAssertTrue(summary.positions[0].hasOversell)
+        XCTAssertEqual(summary.realizedProfit, 0)
+    }
+
+    // Import zapíše víc transakcí ve stejném okamžiku. Ve stejném dni pak rozhoduje id,
+    // takže se nákup započítá před prodejem, i když v poli přijdou obráceně.
+    func testSameDayOrderFollowsId() {
+        let createdAt = Date()
+        let firstBuy = buy("2026-11-02", quantity: 1, price: 100)
+        let thenSell = sell("2026-11-02", quantity: 1, price: 120)
+        let imported = [thenSell, firstBuy].map { withCreatedAt($0, createdAt) }
+        let summary = calculate(imported)
+
+        XCTAssertTrue(summary.positions.isEmpty)
+        XCTAssertEqual(summary.realizedProfit, 20)
+        // V seznamu je naopak poslední zapsaná nahoře.
+        XCTAssertEqual(TransactionService.sorted(imported).map(\.type), [.sell, .buy])
+    }
+
+    // Datum obchodu nemá čas. Prodej zapsaný před nákupem téhož dne proto počká
+    // na nákup, místo aby byl prodejem kusů, které uživatel nemá.
+    func testSameDaySellWaitsForLaterBuy() {
+        let summary = calculate([
+            sell("2026-11-02", quantity: 10, price: 120),
+            buy("2026-11-02", quantity: 10, price: 100),
+        ])
+        XCTAssertTrue(summary.positions.isEmpty)
+        XCTAssertEqual(summary.realizedProfit, 200)
+    }
+
+    // Nákup až další den prodej nezachrání – ten zůstane označený jako prodej navíc.
+    func testSellIsNotCoveredByNextDayBuy() {
+        let summary = calculate([
+            sell("2026-11-02", quantity: 1, price: 120),
+            buy("2026-11-03", quantity: 1, price: 100),
+        ])
+        XCTAssertTrue(summary.positions[0].hasOversell)
+        XCTAssertEqual(summary.positions[0].quantity, 1)
+        XCTAssertEqual(summary.realizedProfit, 0)
+    }
+
+    // MARK: - Více účtů a roky
+
+    // Každý účet má vlastní průměrnou cenu. Prodej v účtu 1 se počítá s průměrem
+    // účtu 1 (100 Kč), ne se společným průměrem obou účtů (150 Kč).
+    func testAccountsAreCalculatedSeparatelyAndCombined() {
+        let transactions = [
+            buy("2026-11-02", quantity: 10, price: 100),
+            sell("2026-11-03", quantity: 5, price: 120),
+            inPortfolio(2, buy("2026-11-02", quantity: 10, price: 200)),
+        ]
+        let summaries = PositionCalculator.summaries(transactions: transactions,
+                                                     assets: [Self.cez.id: Self.cez], prices: [:],
+                                                     converter: CurrencyConverter(rates: []))
+        XCTAssertEqual(summaries[1]?.realizedProfit, 100)   // 5 × (120 − 100)
+        XCTAssertEqual(summaries[2]?.invested, 2000)
+
+        let total = PositionCalculator.combined(Array(summaries.values))
+        XCTAssertEqual(total.realizedProfit, 100)
+        XCTAssertEqual(total.invested, 2500)                // 5 × 100 + 10 × 200
+        XCTAssertEqual(total.heldPositionCount, 2)          // stejné aktivum ve dvou účtech
+    }
+
+    // Realizovaný zisk a dividendy se sčítají i po letech (Portfolia ukazují letošní rok).
+    func testProfitAndDividendsByYear() {
+        let summary = calculate([
+            buy("2025-03-02", quantity: 10, price: 100),
+            sell("2025-06-02", quantity: 2, price: 150),
+            sell("2026-02-02", quantity: 1, price: 130),
+            transaction(.dividend, date: "2026-04-15", quantity: 1, price: 50, fee: 5, currency: "CZK",
+                        assetId: Self.cez.id),
+        ])
+        XCTAssertEqual(summary.realizedProfitByYear[2025], 100)
+        XCTAssertEqual(summary.realizedProfitByYear[2026], 30)
+        XCTAssertEqual(summary.dividendsByYear[2026], 45)
+        XCTAssertNil(summary.dividendsByYear[2025])
     }
 
     // MARK: - Koruny
@@ -183,6 +275,22 @@ final class PositionTests: XCTestCase {
                            externalId: nil, source: .manual, importedAt: nil, note: nil,
                            // Pořadí zapsání podle id, aby transakce ve stejném dni měly pevné pořadí.
                            createdAt: Date(timeIntervalSince1970: TimeInterval(nextId)))
+    }
+
+    // Stejná transakce v jiném účtu.
+    private func inPortfolio(_ portfolioId: Int, _ transaction: Transaction) -> Transaction {
+        Transaction(id: transaction.id, portfolioId: portfolioId, assetId: transaction.assetId,
+                    type: transaction.type, quantity: transaction.quantity, pricePerUnit: transaction.pricePerUnit,
+                    fee: transaction.fee, currency: transaction.currency, tradeDate: transaction.tradeDate,
+                    externalId: nil, source: .manual, importedAt: nil, note: nil, createdAt: transaction.createdAt)
+    }
+
+    // Stejná transakce s jiným časem zapsání.
+    private func withCreatedAt(_ transaction: Transaction, _ createdAt: Date) -> Transaction {
+        Transaction(id: transaction.id, portfolioId: transaction.portfolioId, assetId: transaction.assetId,
+                    type: transaction.type, quantity: transaction.quantity, pricePerUnit: transaction.pricePerUnit,
+                    fee: transaction.fee, currency: transaction.currency, tradeDate: transaction.tradeDate,
+                    externalId: nil, source: .import, importedAt: createdAt, note: nil, createdAt: createdAt)
     }
 
     private func rate(_ currency: String, _ date: String, _ rate: String, amount: Int = 1) -> ExchangeRate {

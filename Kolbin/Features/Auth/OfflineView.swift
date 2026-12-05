@@ -1,12 +1,14 @@
 import SwiftUI
 
-// Obrazovka bez připojení: uživatel byl přihlášený, ale jeho krátkodobé přihlášení
-// vypršelo a bez internetu ho nejde obnovit. Ve Figmě není, je složená ze stejných
-// komponent jako obrazovka Nastavení zabezpečení (kolečko s ikonou, nadpis, text, tlačítko).
+// Obrazovka bez připojení k serveru: uživatel byl přihlášený, ale jeho krátkodobé přihlášení
+// vypršelo a teď ho nejde obnovit (chybí internet, nebo má server poruchu). Ve Figmě není,
+// je složená ze stejných komponent jako obrazovka Nastavení zabezpečení.
 struct OfflineView: View {
     @Environment(AccountService.self) private var account
     // Zda právě probíhá nový pokus (tlačítko pak ukazuje točící se kolečko).
     @State private var isRetrying = false
+    // Odhlášení se potvrzuje stejně jako ve Více.
+    @State private var isConfirmingSignOut = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -16,10 +18,10 @@ struct OfflineView: View {
                 IconBadge(systemImage: "wifi.slash")
 
                 VStack(spacing: 12) {
-                    Text("Nejste připojeni k internetu")
+                    Text("Nejde se připojit k serveru")
                         .textStyle(.heading1)
                         .foregroundStyle(Color(.textPrimary))
-                    Text("Přihlášení je potřeba ověřit na serveru. Připojte se k internetu a zkuste to znovu.")
+                    Text("Přihlášení je potřeba ověřit na serveru. Zkontrolujte připojení k internetu a za chvíli to zkuste znovu.")
                         .textStyle(.textRegular)
                         .foregroundStyle(Color(.textSecondary))
                 }
@@ -45,11 +47,26 @@ struct OfflineView: View {
             }
             .buttonStyle(AppButtonStyle(.primary))
             .disabled(isRetrying)
+
+            // Cesta ven, kdyby přihlášení obnovit nešlo vůbec.
+            Button("Odhlásit se") {
+                isConfirmingSignOut = true
+            }
+            .buttonStyle(AppButtonStyle(.quiet))
+            .disabled(isRetrying)
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(.bgCanvas))
+        .alert("Odhlásit se?", isPresented: $isConfirmingSignOut) {
+            Button("Odhlásit se", role: .destructive) {
+                Task { await account.signOut() }
+            }
+            Button("Zrušit", role: .cancel) {}
+        } message: {
+            Text("Z telefonu se smaže i PIN a nastavení zámku. Pro další přihlášení budete potřebovat internet, e-mail a heslo.")
+        }
     }
 }
 

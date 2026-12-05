@@ -10,9 +10,12 @@ struct VerifyEmailView: View {
     @State private var code = ""
     @State private var errorMessage: String?
     @State private var isVerifying = false
-    // Kód jde poslat znovu až po minutě (častěji to server nedovolí).
+    // Kód jde poslat znovu až po minutě (častěji to server nedovolí). Pamatuje se čas, kdy to
+    // půjde, ne jen zbývající sekundy: když si uživatel odskočí do e-mailu, aplikace na pozadí
+    // neběží a odpočet by se zastavil.
+    @State private var resendAvailableAt = Date().addingTimeInterval(60)
     @State private var secondsUntilResend = 60
-    @State private var resendCount = 0   // každé nové poslání spustí odpočet znovu
+    @State private var isResending = false
 
     var body: some View {
         AuthScreenLayout {
@@ -60,12 +63,15 @@ struct VerifyEmailView: View {
                 verify()
             }
         }
-        // Odpočet do dalšího poslání kódu. .task(id:) se spustí znovu, když se změní resendCount.
-        .task(id: resendCount) {
-            secondsUntilResend = 60
-            while secondsUntilResend > 0 {
+        // Odpočet do dalšího poslání kódu. .task(id:) se spustí znovu po každém poslání.
+        .task(id: resendAvailableAt) {
+            while !Task.isCancelled {
+                let secondsLeft = resendAvailableAt.timeIntervalSinceNow.rounded(.up)
+                secondsUntilResend = max(0, Int(secondsLeft))
+                if secondsUntilResend == 0 {
+                    return
+                }
                 try? await Task.sleep(for: .seconds(1))
-                secondsUntilResend -= 1
             }
         }
     }
@@ -86,6 +92,7 @@ struct VerifyEmailView: View {
                     .fontWeight(.semibold)
                     .foregroundStyle(Color(.textBrand))
                     .buttonStyle(.plain)
+                    .disabled(isResending)
             }
         }
         .textStyle(.descriptionRegular)
@@ -106,13 +113,16 @@ struct VerifyEmailView: View {
     }
 
     private func resend() {
+        isResending = true
+        errorMessage = nil
         Task {
             do {
                 try await account.resendSignUpCode(email: email)
-                resendCount += 1
+                resendAvailableAt = Date().addingTimeInterval(60)
             } catch {
                 errorMessage = error.localizedDescription
             }
+            isResending = false
         }
     }
 }

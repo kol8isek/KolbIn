@@ -36,6 +36,9 @@ struct PortfolioSummary {
     var dividends: Decimal = 0            // připsané dividendy (hrubá částka − sražená daň)
     var fees: Decimal = 0                 // poplatky, které nepatří k obchodu
     var missingRates: [MissingRate] = []  // kurzy, které chyběly – čísla pak nejsou úplná
+    // Realizovaný zisk a dividendy podle roku obchodu (Portfolia ukazují letošní rok).
+    var realizedProfitByYear: [Int: Decimal] = [:]
+    var dividendsByYear: [Int: Decimal] = [:]
 
     // Vloženo: kolik stojí držené pozice (pořizovací cena).
     var invested: Decimal {
@@ -63,6 +66,11 @@ struct PortfolioSummary {
     var positionsWithoutPrice: [Position] {
         positions.filter { $0.price == nil }
     }
+
+    // Počet pozic, které se pořád drží (bez úplně prodaných).
+    var heldPositionCount: Int {
+        positions.filter { $0.quantity > 0 }.count
+    }
 }
 
 // Chybějící kurz ČNB – měna a den, pro který nebyl k dispozici žádný kurz.
@@ -81,6 +89,7 @@ struct MissingRate: Hashable {
 //             − pořizovací cena prodaných kusů
 //   dividenda připsaná částka (hrubá − sražená daň) do dividend
 //   poplatek  do poplatků
+// Ve stejném dni rozhoduje pořadí zapsání; prodej bez kusů počká na nákupy téhož dne.
 // Každá částka se přepočítá na koruny kurzem ČNB ze dne obchodu. Hodnota pozice je
 // kusy × poslední cena × kurz ze dne té ceny.
 enum PositionCalculator {
@@ -99,15 +108,12 @@ enum PositionCalculator {
         }
         var running: [Int: Running] = [:]
 
-        // Od nejstarší transakce; ve stejném dni podle toho, kdy byla zapsaná.
-        let ordered = transactions.sorted { first, second in
-            if first.tradeDate != second.tradeDate {
-                return first.tradeDate < second.tradeDate
-            }
-            return first.createdAt < second.createdAt
-        }
+        // Od nejstarší transakce; ve stejném dni podle toho, kdy byla zapsaná (id roste).
+        let ordered = transactions.sorted { ($0.tradeDate, $0.id) < ($1.tradeDate, $1.id) }
 
-        for transaction in ordered {
+        // Započítá jednu transakci do průběžného stavu aktiva a do souhrnu.
+        func apply(_ transaction: Transaction) {
+            let year = DateOnly.calendar.component(.year, from: transaction.tradeDate)
             // Přepočet částky transakce na koruny kurzem ze dne obchodu.
             func czk(_ amount: Decimal) -> Decimal? {
                 let converted = converter.czk(amount, currency: transaction.currency, on: transaction.tradeDate)
@@ -121,7 +127,7 @@ enum PositionCalculator {
             case .buy:
                 // Bez kurzu se transakce vynechá celá, aby průměrná cena nebyla špatně.
                 guard let assetId = transaction.assetId,
-                      let cost = czk(transaction.quantity * transaction.pricePerUnit + transaction.fee) else { continue }
+                      let cost = czk(transaction.quantity * transaction.pricePerUnit + transaction.fee) else { return }
                 var state = running[assetId] ?? Running()
                 state.quantity += transaction.quantity
                 state.costBasis += cost
@@ -129,16 +135,20 @@ enum PositionCalculator {
 
             case .sell:
                 guard let assetId = transaction.assetId,
-                      let proceeds = czk(transaction.quantity * transaction.pricePerUnit - transaction.fee) else { continue }
+                      let proceeds = czk(transaction.quantity * transaction.pricePerUnit - transaction.fee) else { return }
                 var state = running[assetId] ?? Running()
-                // Prodat jde nejvýš tolik kusů, kolik se drží. Prodej navíc se jen označí.
+                // Prodat jde nejvýš tolik kusů, kolik se drží. Prodej navíc se jen označí a do
+                // zisku se nepočítá: neví se, za kolik se ty kusy koupily.
                 let soldQuantity = min(transaction.quantity, state.quantity)
+                var soldProceeds = proceeds
                 if transaction.quantity > state.quantity {
                     state.hasOversell = true
+                    soldProceeds = proceeds * soldQuantity / transaction.quantity
                 }
                 let averagePrice = state.quantity > 0 ? state.costBasis / state.quantity : 0
                 let soldCost = averagePrice * soldQuantity
-                summary.realizedProfit += proceeds - soldCost
+                summary.realizedProfit += soldProceeds - soldCost
+                summary.realizedProfitByYear[year, default: 0] += soldProceeds - soldCost
                 state.quantity -= soldQuantity
                 state.costBasis -= soldCost
                 running[assetId] = state
@@ -146,12 +156,34 @@ enum PositionCalculator {
             case .dividend:
                 if let received = czk(transaction.quantity * transaction.pricePerUnit - transaction.fee) {
                     summary.dividends += received
+                    summary.dividendsByYear[year, default: 0] += received
                 }
 
             case .fee:
                 if let fee = czk(transaction.fee) {
                     summary.fees += fee
                 }
+            }
+        }
+
+        // Datum obchodu nemá čas, takže pořadí v rámci dne nemusí odpovídat skutečnosti:
+        // ráno koupené a odpoledne prodané akcie mohl uživatel zapsat obráceně. Prodej,
+        // na který v tu chvíli nejsou kusy, proto počká na konec dne, po nákupech téhož dne.
+        var waitingSells: [Transaction] = []
+        for (index, transaction) in ordered.enumerated() {
+            let held = transaction.assetId.flatMap { running[$0]?.quantity } ?? 0
+            if transaction.type == .sell && transaction.quantity > held {
+                waitingSells.append(transaction)
+            } else {
+                apply(transaction)
+            }
+            // Poslední transakce dne: teď se započítají odložené prodeje.
+            let isLastOfDay = index == ordered.count - 1 || ordered[index + 1].tradeDate != transaction.tradeDate
+            if isLastOfDay {
+                for sell in waitingSells {
+                    apply(sell)
+                }
+                waitingSells = []
             }
         }
 
@@ -175,5 +207,35 @@ enum PositionCalculator {
         summary.positions.sort { ($0.value ?? -1) > ($1.value ?? -1) }
         summary.missingRates = missingRates.sorted { $0.date < $1.date }
         return summary
+    }
+
+    // Souhrn každého účtu zvlášť (klíč = id účtu). Průměrná cena i prodej platí vždy
+    // jen v jednom účtu, proto se transakce všech účtů nepočítají dohromady jako jeden účet.
+    static func summaries(transactions: [Transaction],
+                          assets: [Int: Asset],
+                          prices: [Int: PricePoint],
+                          converter: CurrencyConverter) -> [Int: PortfolioSummary] {
+        Dictionary(grouping: transactions, by: \.portfolioId).mapValues { portfolioTransactions in
+            summary(transactions: portfolioTransactions, assets: assets, prices: prices, converter: converter)
+        }
+    }
+
+    // Souhrn více účtů dohromady (záložka Portfolia): pozice se dají za sebe (stejné
+    // aktivum ve dvou účtech je tu dvakrát) a částky se sečtou.
+    static func combined(_ summaries: [PortfolioSummary]) -> PortfolioSummary {
+        var total = PortfolioSummary()
+        var missingRates = Set<MissingRate>()
+        for summary in summaries {
+            total.positions += summary.positions
+            total.realizedProfit += summary.realizedProfit
+            total.dividends += summary.dividends
+            total.fees += summary.fees
+            // merge sečte částky stejného roku z obou slovníků.
+            total.realizedProfitByYear.merge(summary.realizedProfitByYear, uniquingKeysWith: +)
+            total.dividendsByYear.merge(summary.dividendsByYear, uniquingKeysWith: +)
+            missingRates.formUnion(summary.missingRates)
+        }
+        total.missingRates = missingRates.sorted { $0.date < $1.date }
+        return total
     }
 }

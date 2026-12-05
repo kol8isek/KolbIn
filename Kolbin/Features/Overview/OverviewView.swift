@@ -38,4 +38,5 @@ struct OverviewView: View {
 
 #Preview {
     OverviewView()
+        .environment(TransactionService(transactions: SampleData.transactions, assets: SampleData.assets))
 }

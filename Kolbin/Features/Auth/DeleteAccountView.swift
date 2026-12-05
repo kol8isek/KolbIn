@@ -3,10 +3,14 @@ import SwiftUI
 // Obrazovka Smazat účet. Ve Figmě není, je složená ze stejných komponent jako
 // Nastavení zabezpečení. App Store vyžaduje, aby šel účet smazat přímo v aplikaci
 // i se všemi daty. Dočasně se otevírá z Více (v kroku 7.1 se přesune).
+// Smazání se po potvrzení ověří přes Face ID, nebo PINem, aby účet nesmazal nikdo,
+// kdo se dostal k odemčenému telefonu.
 struct DeleteAccountView: View {
     @Environment(AccountService.self) private var account
+    @Environment(AppLockService.self) private var lock
 
     @State private var isConfirming = false
+    @State private var isEnteringPIN = false
     @State private var isDeleting = false
     @State private var errorMessage: String?
 
@@ -53,11 +57,18 @@ struct DeleteAccountView: View {
         .navigationBarTitleDisplayMode(.inline)
         .alert("Opravdu smazat účet?", isPresented: $isConfirming) {
             Button("Smazat účet", role: .destructive) {
-                Task { await deleteAccount() }
+                Task { await verifyOwner() }
             }
             Button("Zrušit", role: .cancel) {}
         } message: {
             Text("Účet a všechna jeho data zmizí natrvalo.")
+        }
+        .sheet(isPresented: $isEnteringPIN) {
+            NavigationStack {
+                ConfirmPINView(subtitle: "Smazání účtu potvrďte PINem.") {
+                    Task { await deleteAccount() }
+                }
+            }
         }
     }
 
@@ -71,6 +82,16 @@ struct DeleteAccountView: View {
             SettingsRow(icon: "star", title: "Sledované a cenová upozornění", accessory: .none)
             RowDivider(leading: 62)
             SettingsRow(icon: "square.and.arrow.down", title: "Profily importu a propojení s brokery", accessory: .none)
+        }
+    }
+
+    // Nejdřív Face ID (když ho uživatel používá). Když ho nemá zapnuté nebo ověření
+    // zruší, smazání potvrdí PINem.
+    private func verifyOwner() async {
+        if await lock.confirmWithBiometrics(reason: "Potvrzení smazání účtu") {
+            await deleteAccount()
+        } else {
+            isEnteringPIN = true
         }
     }
 
@@ -92,6 +113,7 @@ struct DeleteAccountView: View {
         DeleteAccountView()
     }
     .environment(AccountService())
+    .environment(AppLockService())
 }
 
 #Preview("Tmavý režim") {
@@ -99,5 +121,6 @@ struct DeleteAccountView: View {
         DeleteAccountView()
     }
     .environment(AccountService())
+    .environment(AppLockService())
     .preferredColorScheme(.dark)
 }

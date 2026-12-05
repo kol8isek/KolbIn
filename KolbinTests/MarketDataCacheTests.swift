@@ -105,7 +105,75 @@ final class MarketDataCacheTests: XCTestCase {
                        day("2026-11-28"))
     }
 
+    // Server kurzy z doby prvního obchodu vůbec nemá (obchod před rokem 2020): celé se
+    // stahují jen jednou, potom už jen nové dny.
+    func testRatesMissingOnServerAreFetchedOnlyOnce() {
+        let firstTrade = day("2019-05-06")
+        let start = MarketDataService.firstNeededRateDate(firstTrade: firstTrade)
+        let coverage = ["USD": (first: day("2020-01-02"), last: day("2026-11-27"))]
+        let now = Date()
+
+        XCTAssertEqual(MarketDataService.ratesFetchStart(currencies: ["USD"], firstTrade: firstTrade,
+                                                         coverage: coverage, checkedAt: now, now: now), start)
+        XCTAssertNil(MarketDataService.ratesFetchStart(currencies: ["USD"], firstTrade: firstTrade,
+                                                       coverage: coverage, fetchedFrom: ["USD": start],
+                                                       checkedAt: now, now: now))
+        XCTAssertEqual(MarketDataService.ratesFetchStart(currencies: ["USD"], firstTrade: firstTrade,
+                                                         coverage: coverage, fetchedFrom: ["USD": start],
+                                                         checkedAt: now.addingTimeInterval(-2 * 60 * 60), now: now),
+                       day("2026-11-28"))
+    }
+
+    // Zrušená měna (chorvatská kuna do konce roku 2022) nesmí nové dny stahovat od roku 2023.
+    func testDiscontinuedCurrencyDoesNotSlowDownUpdates() {
+        let coverage = ["USD": (first: day("2022-01-03"), last: day("2026-11-27")),
+                        "HRK": (first: day("2022-01-03"), last: day("2022-12-30"))]
+        XCTAssertEqual(MarketDataService.ratesFetchStart(currencies: ["USD", "HRK"], firstTrade: day("2022-01-10"),
+                                                         coverage: coverage, checkedAt: nil, now: Date()),
+                       day("2026-11-28"))
+    }
+
+    // Na aktivum, které cenu nemá ani na serveru, se aplikace neptá při každém otevření.
+    // Obnovení stažením dolů (force) se zeptá vždy.
+    func testAssetWithoutPriceIsNotAskedAgain() async {
+        let provider = EmptyPriceProvider()
+        let service = MarketDataService(priceProvider: provider, cache: MarketDataCache(inMemory: true))
+        // Nákup v korunách, aby nebyly potřeba kurzy ze serveru.
+        let buy = Transaction(id: 1, portfolioId: 1, assetId: 8, type: .buy, quantity: 1, pricePerUnit: 100,
+                              fee: 0, currency: "CZK", tradeDate: day("2026-11-27"), externalId: nil,
+                              source: .manual, importedAt: nil, note: nil, createdAt: Date())
+
+        await service.load(for: [buy], assets: [:])
+        await service.load(for: [buy], assets: [:])
+        XCTAssertEqual(provider.callCount, 1)
+
+        await service.load(for: [buy], assets: [:], force: true)
+        XCTAssertEqual(provider.callCount, 2)
+        XCTAssertFalse(service.isLoading)
+    }
+
+    // Ukázková data (náhledy) zůstanou i po načtení, které čte ze skladu, a na server se nejde.
+    func testSampleDataSurviveLoad() async {
+        let service = MarketDataService(prices: SampleData.prices, rates: SampleData.rates)
+        let assets = Dictionary(uniqueKeysWithValues: SampleData.assets.map { ($0.id, $0) })
+        await service.load(for: SampleData.transactions, assets: assets)
+
+        XCTAssertEqual(service.prices.count, SampleData.prices.count)
+        XCTAssertNotNil(service.converter.czk(1, currency: "USD", on: day("2026-10-21")))
+        XCTAssertNil(service.loadError)
+    }
+
     // MARK: - Pomocné funkce
+
+    // Zdroj cen, který žádnou cenu nemá a počítá, kolikrát se ho aplikace zeptala.
+    private final class EmptyPriceProvider: PriceProvider {
+        private(set) var callCount = 0
+
+        func latestPrices(for assetIds: [Int]) async throws -> [Int: PricePoint] {
+            callCount += 1
+            return [:]
+        }
+    }
 
     private func rate(_ currency: String, _ date: String, _ value: String) -> ExchangeRate {
         ExchangeRate(currency: currency, rateDate: day(date), rate: Decimal(string: value) ?? 0)

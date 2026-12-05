@@ -6,6 +6,16 @@ import Foundation
 // a svátcích ČNB kurz nevyhlašuje, platí tedy poslední předchozí (páteční).
 // Přepočet: CZK = částka × rate / amount.
 struct CurrencyConverter {
+    // Měny, ve kterých se na některých burzách obchoduje v setinách hlavní měny:
+    // pence v Londýně (GBX), agorot v Tel Avivu (ILA) a centy v Johannesburgu (ZAC).
+    // ČNB jejich kurz nevyhlašuje, přepočítají se přes hlavní měnu: 100 GBX = 1 GBP.
+    static let subunits: [String: String] = ["GBX": "GBP", "ILA": "ILS", "ZAC": "ZAR"]
+
+    // Měna, jejíž kurz ČNB se pro přepočet použije: u setin hlavní měna, jinak ta samá.
+    static func cnbCurrency(for currency: String) -> String {
+        subunits[currency] ?? currency
+    }
+
     // Kurzy podle měny, v každé měně seřazené od nejstaršího.
     private let ratesByCurrency: [String: [ExchangeRate]]
 
@@ -26,10 +36,9 @@ struct CurrencyConverter {
         if currency == "CZK" {
             return amount
         }
-        // Akcie na londýnské burze (LSE) se obchodují v pencích (GBX): 100 pencí = 1 libra.
-        // ČNB kurz pencí nevyhlašuje, přepočítají se proto na libry.
-        if currency == "GBX" {
-            return czk(amount / 100, currency: "GBP", on: date)
+        // Setiny měny (např. pence) se nejdřív převedou na hlavní měnu (libry).
+        if let mainCurrency = Self.subunits[currency] {
+            return czk(amount / 100, currency: mainCurrency, on: date)
         }
         guard let rate = rate(for: currency, on: date) else {
             return nil

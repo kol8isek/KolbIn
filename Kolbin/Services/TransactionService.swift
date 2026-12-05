@@ -4,9 +4,9 @@ import Supabase
 
 // Služba pro transakce přihlášeného uživatele (tabulka transaction).
 //
-// Načte všechny transakce najednou – kdo vidí které, hlídá RLS přes portfolio – a k nim
-// aktiva, kterých se týkají. Jsou to dva dotazy: transakce a pak aktiva najednou
-// přes .in("id_asset", ...), ne po jednom. Obrazovky si transakce vyfiltrují podle
+// Načte všechny transakce – kdo vidí které, hlídá RLS přes portfolio – a k nim aktiva,
+// kterých se týkají. Jsou to dva dotazy: transakce (na každých 1000 jeden) a pak aktiva
+// najednou přes .in("id_asset", ...), ne po jednom. Obrazovky si transakce vyfiltrují podle
 // účtu. Po každé změně se upraví i seznam v paměti, takže se všechno hned přepočítá.
 // Službu vytváří MainTabView, po odhlášení zanikne i s daty.
 @MainActor
@@ -34,10 +34,7 @@ final class TransactionService {
     func load() async {
         loadError = nil
         do {
-            let rows: [Transaction] = try await supabase.from("transaction")
-                .select()
-                .execute()
-                .value
+            let rows = try await Self.allTransactions()
             // Aktiva všech transakcí jedním dotazem. Set odstraní opakující se id.
             let assetIds = Array(Set(rows.compactMap(\.assetId)))
             var loadedAssets: [Asset] = []
@@ -58,6 +55,26 @@ final class TransactionService {
         }
     }
 
+    // Všechny transakce ze serveru. Server vrací nejvýš 1000 řádků najednou, proto se
+    // načítají po stránkách, dokud nepřijde neúplná. Pevné pořadí podle id zaručí, že se
+    // stránky nepřekrývají a nic nevynechají.
+    private static func allTransactions() async throws -> [Transaction] {
+        let pageSize = 1000
+        var all: [Transaction] = []
+        while true {
+            let page: [Transaction] = try await supabase.from("transaction")
+                .select()
+                .order("id_transaction")
+                .range(from: all.count, to: all.count + pageSize - 1)
+                .execute()
+                .value
+            all += page
+            if page.count < pageSize {
+                return all
+            }
+        }
+    }
+
     // Transakce jednoho účtu, nejnovější nahoře.
     func transactions(inPortfolio portfolioId: Int) -> [Transaction] {
         transactions.filter { $0.portfolioId == portfolioId }
@@ -66,6 +83,27 @@ final class TransactionService {
     // Aktivum transakce, nebo nil u poplatku bez aktiva.
     func asset(for transaction: Transaction) -> Asset? {
         transaction.assetId.flatMap { assets[$0] }
+    }
+
+    // Kolik kusů aktiva uživatel drží ve všech účtech („vlastníte 20 ks“ v hledání).
+    // Každý účet zvlášť: nákupy − prodeje, nejméně nula (prodej navíc je chyba v zápisu,
+    // na kterou upozorní Detail účtu). Počet kusů na kurzech nezávisí, proto se tu
+    // nepočítá přes PositionCalculator.
+    func heldQuantity(of assetId: Int) -> Decimal {
+        let byPortfolio = Dictionary(grouping: transactions.filter { $0.assetId == assetId }, by: \.portfolioId)
+        var total: Decimal = 0
+        for portfolioTransactions in byPortfolio.values {
+            var quantity: Decimal = 0
+            for transaction in portfolioTransactions {
+                if transaction.type == .buy {
+                    quantity += transaction.quantity
+                } else if transaction.type == .sell {
+                    quantity -= transaction.quantity
+                }
+            }
+            total += max(0, quantity)
+        }
+        return total
     }
 
     // MARK: - Změny
@@ -130,14 +168,10 @@ final class TransactionService {
         }
     }
 
-    // Nejnovější obchod nahoře, při stejném dni naposledy zapsaná transakce.
+    // Nejnovější obchod nahoře, při stejném dni naposledy zapsaná transakce (má vyšší id).
+    // Dvojice se porovnávají postupně: nejdřív den obchodu, při shodě id.
     static func sorted(_ transactions: [Transaction]) -> [Transaction] {
-        transactions.sorted { first, second in
-            if first.tradeDate != second.tradeDate {
-                return first.tradeDate > second.tradeDate
-            }
-            return first.createdAt > second.createdAt
-        }
+        transactions.sorted { ($0.tradeDate, $0.id) > ($1.tradeDate, $1.id) }
     }
 }
 

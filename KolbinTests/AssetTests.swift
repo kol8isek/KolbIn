@@ -63,6 +63,14 @@ final class AssetTests: XCTestCase {
                        ["AAPL", "AMAT", "GOOGL", "PNPL"])
     }
 
+    // Diakritika ani velikost písmen nerozhodují, stejně jako v databázi:
+    // „ceska“ je začátek názvu „Česká zbrojovka“.
+    func testRelevanceIgnoresDiacritics() {
+        let fund = asset(symbol: "FCS", name: "Fond České spořitelny")
+        let zbrojovka = asset(symbol: "CZG", name: "Česká zbrojovka Group")
+        XCTAssertEqual(AssetService.sortedByRelevance([fund, zbrojovka], for: "ceska").first, zbrojovka)
+    }
+
     // MARK: - Zvýraznění shody
 
     func testMatchIsHighlightedIgnoringCaseAndDiacritics() {

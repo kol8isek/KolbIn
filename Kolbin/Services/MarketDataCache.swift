@@ -9,7 +9,7 @@ import SwiftData
 final class MarketDataCache {
     static let shared = MarketDataCache()
 
-    // nil = sklad v telefonu nejde otevřít (např. poškozený soubor). Aplikace pak
+    // nil = sklad v telefonu nejde otevřít ani po smazání a založení znovu. Aplikace pak
     // funguje dál, jen si nic nepamatuje a data bere pokaždé ze serveru.
     private let context: ModelContext?
 
@@ -22,12 +22,38 @@ final class MarketDataCache {
 
     init(inMemory: Bool = false) {
         isInMemory = inMemory
-        let configuration = ModelConfiguration(isStoredInMemoryOnly: inMemory)
-        if let container = try? ModelContainer(for: CachedPrice.self, CachedRate.self,
-                                               configurations: configuration) {
-            context = ModelContext(container)
+        if inMemory {
+            context = Self.openStore(ModelConfiguration(isStoredInMemoryOnly: true))
+            return
+        }
+        // Soubor je ve složce Caches: iOS ho nezálohuje (data jdou kdykoli stáhnout znovu)
+        // a při nedostatku místa ho smí smazat. cloudKitDatabase: .none – kopie se
+        // nesynchronizuje přes iCloud.
+        let configuration = ModelConfiguration(url: Self.storeURL, cloudKitDatabase: .none)
+        if let context = Self.openStore(configuration) {
+            self.context = context
         } else {
-            context = nil
+            // Soubor nejde otevřít (poškozený, nebo ze starší verze aplikace s jinou
+            // strukturou). Je to jen kopie dat ze serveru, takže se smaže a založí znovu.
+            Self.deleteStoreFiles()
+            context = Self.openStore(configuration)
+        }
+    }
+
+    // Kde je sklad v telefonu: Library/Caches/MarketData.store.
+    private static let storeURL = URL.cachesDirectory.appending(path: "MarketData.store")
+
+    private static func openStore(_ configuration: ModelConfiguration) -> ModelContext? {
+        guard let container = try? ModelContainer(for: CachedPrice.self, CachedRate.self,
+                                                  configurations: configuration) else { return nil }
+        return ModelContext(container)
+    }
+
+    // SwiftData ukládá do databáze SQLite: vedle hlavního souboru jsou ještě dva pomocné.
+    private static func deleteStoreFiles() {
+        for suffix in ["", "-shm", "-wal"] {
+            let url = URL(filePath: storeURL.path(percentEncoded: false) + suffix)
+            try? FileManager.default.removeItem(at: url)
         }
     }
 

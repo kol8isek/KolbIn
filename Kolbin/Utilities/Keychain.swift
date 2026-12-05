@@ -25,14 +25,20 @@ enum Keychain {
         ]
     }
 
-    // Uloží data pod klíčem. Starou hodnotu nejdřív smaže, aby nevznikl duplicitní záznam.
+    // Uloží data pod klíčem, nebo přepíše stará. Stará hodnota se předem nemaže:
+    // kdyby se uložení nové nepovedlo, nezbylo by nic.
     static func save(_ data: Data, for key: String) throws {
-        delete(key)
-        var attributes = query(for: key)
-        attributes[kSecValueData as String] = data
-        // Čitelné jen v odemčeném telefonu a nepřenese se do zálohy na jiný telefon.
-        attributes[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        let status = SecItemAdd(attributes as CFDictionary, nil)
+        let attributes: [String: Any] = [
+            kSecValueData as String: data,
+            // Čitelné jen v odemčeném telefonu a nepřenese se do zálohy na jiný telefon.
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+        ]
+        var status = SecItemUpdate(query(for: key) as CFDictionary, attributes as CFDictionary)
+        if status == errSecItemNotFound {
+            // Pod klíčem ještě nic není – přidá se nový záznam (dotaz + údaje dohromady).
+            let newItem = query(for: key).merging(attributes) { _, new in new }
+            status = SecItemAdd(newItem as CFDictionary, nil)
+        }
         guard status == errSecSuccess else {
             throw SaveError(status: status)
         }
@@ -47,6 +53,12 @@ enum Keychain {
         let status = SecItemCopyMatching(request as CFDictionary, &result)
         guard status == errSecSuccess else { return nil }
         return result as? Data
+    }
+
+    // Není pod klíčem opravdu nic? Když data jsou, ale telefon je zamčený a přečíst je teď
+    // nejde, vrátí false (load by v obou případech vrátil nil).
+    static func isEmpty(_ key: String) -> Bool {
+        SecItemCopyMatching(query(for: key) as CFDictionary, nil) == errSecItemNotFound
     }
 
     // Smaže data pod klíčem. Když tam nic není, nic se nestane.

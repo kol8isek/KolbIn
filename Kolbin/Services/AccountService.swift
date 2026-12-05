@@ -17,7 +17,7 @@ final class AccountService {
         case checking            // po spuštění se zjišťuje, jestli je někdo přihlášený
         case signedOut           // nikdo není přihlášený
         case signedIn            // uživatel je přihlášený
-        case offline             // přihlášení vypršelo a bez internetu ho nejde obnovit
+        case offline             // přihlášení vypršelo a teď ho nejde obnovit (internet, porucha serveru)
         case settingNewPassword  // uživatel přišel z odkazu pro obnovu hesla a zadává nové
     }
 
@@ -30,15 +30,31 @@ final class AccountService {
     // Účet byl právě smazaný. Kořenová obrazovka to potvrdí oknem na Úvodu.
     var isShowingAccountDeleted = false
 
+    // Přihlášení ukončil server, ne uživatel (např. změna hesla na jiném zařízení).
+    // Kořenová obrazovka to vysvětlí oknem na Úvodu.
+    var isShowingSessionEnded = false
+
+    // Id přihlášeného uživatele, nil = nikdo. Kořenová obrazovka podle něj pozná, že se
+    // v telefonu přihlásil jiný účet (odkaz pro obnovu hesla z cizího e-mailu).
+    private(set) var userId: UUID?
+
+    // Odhlašuje se uživatel sám? Odhlášení, které sám nevyvolal, se mu vysvětlí.
+    private var isSigningOut = false
+
     // Zda uživatel právě obnovuje heslo. Odkaz z e-mailu uživatele přihlásí
     // (knihovna ohlásí signedIn), ale místo záložek má nejdřív zadat nové heslo.
-    private var isResettingPassword = false
+    // Pamatuje se i v UserDefaults: když se aplikace mezitím zavře, po spuštění se
+    // obrazovka pro nové heslo ukáže znovu.
+    private var isResettingPassword = UserDefaults.standard.bool(forKey: "account.resettingPassword") {
+        didSet { UserDefaults.standard.set(isResettingPassword, forKey: "account.resettingPassword") }
+    }
 
     // Poslouchá změny přihlášení po celou dobu běhu aplikace.
     // Volá se jednou z kořenové obrazovky (.task), cyklus nikdy neskončí.
     func start() async {
         // authStateChanges je proud událostí: for await čeká na každou další událost.
         for await (event, session) in supabase.auth.authStateChanges {
+            userId = session?.user.id
             switch event {
             case .initialSession:
                 // První událost po spuštění: uložené přihlášení z Keychain, nebo žádné.
@@ -48,12 +64,22 @@ final class AccountService {
             case .passwordRecovery:
                 state = .settingNewPassword
             case .signedOut, .userDeleted:
-                isResettingPassword = false
-                state = .signedOut
+                handleSignedOut()
             default:
                 break
             }
         }
+    }
+
+    // Uživatel je odhlášený. Když se neodhlásil sám, přihlášení zrušil server: třeba po změně
+    // hesla nebo smazání účtu na jiném zařízení. Bez vysvětlení by se jen objevil Úvod.
+    private func handleSignedOut() {
+        if !isSigningOut && state != .signedOut {
+            isShowingSessionEnded = true
+        }
+        isSigningOut = false
+        isResettingPassword = false
+        state = .signedOut
     }
 
     // Znovu zkusí obnovit prošlé přihlášení (tlačítko „Zkusit znovu“ na obrazovce bez připojení).
@@ -131,7 +157,9 @@ final class AccountService {
             state = .settingNewPassword
         } catch {
             isResettingPassword = false
-            linkErrorMessage = AccountError.linkExpired.localizedDescription
+            // Bez internetu se odkaz nedá ověřit, ale pořád může platit.
+            let isOffline = AccountError(error) == .offline
+            linkErrorMessage = (isOffline ? AccountError.offline : .linkExpired).localizedDescription
         }
     }
 
@@ -148,12 +176,19 @@ final class AccountService {
 
     // MARK: - Odhlášení
 
-    // Odhlásí uživatele. Knihovna nejdřív smaže přihlášení uložené v telefonu a ohlásí
-    // odhlášení (stav se tím přepne na signedOut), teprve potom to oznámí serveru.
-    // Chyba tedy nastane jen bez internetu a znamená, že se to server nedozví hned –
-    // v telefonu je uživatel odhlášený tak jako tak, proto se chyba nezobrazuje.
+    // Odhlásí uživatele jen v tomhle telefonu (scope: .local). Bez toho by knihovna
+    // ukončila přihlášení na všech zařízeních a ostatní by do hodiny přišla i o PIN.
+    // Knihovna nejdřív smaže přihlášení uložené v telefonu a ohlásí odhlášení (stav se tím
+    // přepne na signedOut), teprve potom to oznámí serveru. Chyba tedy nastane jen bez
+    // internetu a znamená, že se to server nedozví hned – v telefonu je uživatel odhlášený
+    // tak jako tak, proto se chyba nezobrazuje.
     func signOut() async {
-        try? await supabase.auth.signOut()
+        // Odhlášení vyvolal uživatel (nebo aplikace po pěti špatných PINech), okno
+        // „Přihlášení skončilo“ se proto neukáže. Bez přihlášení knihovna nic neohlásí.
+        if supabase.auth.currentSession != nil {
+            isSigningOut = true
+        }
+        try? await supabase.auth.signOut(scope: .local)
     }
 
     // MARK: - Smazání účtu
@@ -186,7 +221,7 @@ final class AccountService {
         if session.isExpired {
             await refreshExpiredSession()
         } else {
-            state = .signedIn
+            state = isResettingPassword ? .settingNewPassword : .signedIn
         }
     }
 
@@ -195,13 +230,17 @@ final class AccountService {
         do {
             // Vrátí platné přihlášení; když vypršelo, knihovna ho na serveru obnoví.
             _ = try await supabase.auth.session
-            state = .signedIn
-        } catch is URLError {
-            // Chyba sítě: telefon není připojený nebo server neodpovídá.
-            state = .offline
+            state = isResettingPassword ? .settingNewPassword : .signedIn
         } catch {
-            // Server přihlášení odmítl (např. smazaný účet), knihovna uživatele odhlásila.
-            state = .signedOut
+            // Když server přihlášení opravdu odmítl (např. smazaný účet), knihovna ho v telefonu
+            // smazala a uživatel je odhlášený. Jinak není připojení nebo má server poruchu:
+            // přihlášení v telefonu zůstává a stačí to zkusit později. Nesmí se to brát jako
+            // odhlášení, protože při něm se maže i PIN.
+            if supabase.auth.currentSession == nil {
+                handleSignedOut()
+            } else {
+                state = .offline
+            }
         }
     }
 }

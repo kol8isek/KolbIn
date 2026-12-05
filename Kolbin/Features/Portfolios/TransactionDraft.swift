@@ -2,7 +2,8 @@ import Foundation
 
 // Rozepsaná transakce z formuláře Nová transakce – čísla tak, jak je uživatel napsal
 // (jako text). validated() je zkontroluje a převede na TransactionInput pro databázi.
-struct TransactionDraft {
+// Equatable: formulář porovná rozepsanou transakci s původní a pozná neuložené změny.
+struct TransactionDraft: Equatable {
     var type: TransactionType = .buy
     var portfolioId: Int?
     var asset: Asset?
@@ -78,8 +79,9 @@ struct TransactionDraft {
 
         // Poznámka zůstane i u ostatních typů (může přijít z importu výpisu).
         let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        // Limit sloupce note varchar(255).
-        if trimmedNote.count > 255 {
+        // Limit sloupce note varchar(255). Znaky se počítají jako v databázi
+        // (unicodeScalars, viz PortfolioService.validationError).
+        if trimmedNote.unicodeScalars.count > 255 {
             throw TransactionDraftError("Popis může mít nejvýš 255 znaků.")
         }
         var input = TransactionInput(portfolioId: portfolioId, assetId: asset?.id, type: type,
@@ -88,12 +90,13 @@ struct TransactionDraft {
 
         switch type {
         case .buy, .sell:
-            input.quantity = try positiveNumber(quantity, field: "počet kusů")
-            input.pricePerUnit = try positiveNumber(price, field: "cenu za kus")
-            input.fee = try optionalNumberOrError(fee, field: "Poplatek")
+            input.quantity = try positiveNumber(quantity, field: "počet kusů", column: .quantity)
+            input.pricePerUnit = try positiveNumber(price, field: "cenu za kus", column: .price)
+            input.fee = try optionalNumberOrError(fee, field: "Poplatek", column: .fee)
         case .dividend:
-            let gross = try positiveNumber(amount, field: "částku dividendy")
-            let withheld = try optionalNumberOrError(tax, field: "Sražená daň")
+            // Hrubá částka se ukládá jako cena za kus, sražená daň jako poplatek.
+            let gross = try positiveNumber(amount, field: "částku dividendy", column: .price)
+            let withheld = try optionalNumberOrError(tax, field: "Sražená daň", column: .fee)
             guard withheld <= gross else {
                 throw TransactionDraftError("Sražená daň nemůže být vyšší než dividenda.")
             }
@@ -101,15 +104,26 @@ struct TransactionDraft {
             input.pricePerUnit = gross
             input.fee = withheld
         case .fee:
-            input.fee = try positiveNumber(amount, field: "částku poplatku")
+            input.fee = try positiveNumber(amount, field: "částku poplatku", column: .fee)
         }
         return input
     }
 
     // MARK: - Čísla
 
-    // Povinné kladné číslo. field je ve 4. pádě („Zadejte počet kusů…“).
-    private func positiveNumber(_ text: String, field: String) throws -> Decimal {
+    // Rozměry číselných sloupců tabulky transaction (viz 001_vychozi_struktura.sql):
+    // precision = číslic celkem, scale = z toho za desetinnou čárkou.
+    struct NumericColumn {
+        let precision: Int
+        let scale: Int
+
+        static let quantity = NumericColumn(precision: 24, scale: 8)  // quantity numeric(24,8)
+        static let price = NumericColumn(precision: 18, scale: 8)     // price_per_unit numeric(18,8)
+        static let fee = NumericColumn(precision: 18, scale: 6)       // fee numeric(18,6)
+    }
+
+    // Povinné kladné číslo, které se vejde do sloupce. field je ve 4. pádě („Zadejte počet kusů…“).
+    private func positiveNumber(_ text: String, field: String, column: NumericColumn) throws -> Decimal {
         guard !text.trimmingCharacters(in: .whitespaces).isEmpty else {
             throw TransactionDraftError("Zadejte \(field).")
         }
@@ -119,16 +133,31 @@ struct TransactionDraft {
         guard value > 0 else {
             throw TransactionDraftError("Zadejte \(field) větší než nula.")
         }
-        return value
+        switch DecimalInput.sizeProblem(value, precision: column.precision, scale: column.scale) {
+        case .tooManyDecimals:
+            throw TransactionDraftError("Zadejte \(field) s nejvýš \(column.scale) desetinnými místy.")
+        case .tooLarge:
+            throw TransactionDraftError("Zadejte menší \(field).")
+        case nil:
+            return value
+        }
     }
 
-    // Nepovinné číslo: prázdné pole je 0, jinak musí jít o číslo. field je v 1. pádě.
-    private func optionalNumberOrError(_ text: String, field: String) throws -> Decimal {
+    // Nepovinné číslo: prázdné pole je 0, jinak musí jít o číslo, které se vejde do sloupce.
+    // field je v 1. pádě („Poplatek musí být…“).
+    private func optionalNumberOrError(_ text: String, field: String, column: NumericColumn) throws -> Decimal {
         guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return 0 }
         guard let value = DecimalInput.parse(text) else {
             throw TransactionDraftError("\(field) musí být číslo, třeba 1,5.")
         }
-        return value
+        switch DecimalInput.sizeProblem(value, precision: column.precision, scale: column.scale) {
+        case .tooManyDecimals:
+            throw TransactionDraftError("\(field) může mít nejvýš \(column.scale) desetinných míst.")
+        case .tooLarge:
+            throw TransactionDraftError("\(field) má příliš mnoho číslic.")
+        case nil:
+            return value
+        }
     }
 
     // Nepovinné číslo pro průběžný součet: prázdné nebo neplatné pole je nil.

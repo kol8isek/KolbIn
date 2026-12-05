@@ -2,7 +2,7 @@ import Foundation
 
 // Řádek tabulky asset – společný seznam aktiv (akcie, ETF, kryptoměny, fondy).
 // Aktivum se pozná podle ISINu, kryptoměna (ta ISIN nemá) podle symbolu a burzy.
-// Aplikace aktiva jen čte, nová vkládá serverová funkce asset-search (krok 3.2).
+// Aplikace aktiva jen čte, nová vkládá serverová funkce asset-search.
 struct Asset: Codable, Identifiable, Hashable {
     let id: Int
     let isin: String?           // mezinárodní kód cenného papíru, např. „US0378331005“
@@ -11,7 +11,7 @@ struct Asset: Codable, Identifiable, Hashable {
     let assetType: AssetType
     let currency: String        // měna, ve které se aktivum oceňuje
     let exchange: String?       // kód burzy podle EODHD, např. „US“, „XETRA“, „PR“, „CC“
-    let figi: String?           // identifikátor z OpenFIGI (doplní krok 3.2)
+    let figi: String?           // identifikátor z OpenFIGI (doplňuje funkce asset-search)
     let createdAt: Date
 
     enum CodingKeys: String, CodingKey {

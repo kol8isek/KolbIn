@@ -31,7 +31,9 @@ final class AppLockService {
 
         // Jestli se má aplikace zamknout, když byla od `leftAt` do `now` na pozadí.
         func shouldLock(leftAt: Date, now: Date) -> Bool {
-            now.timeIntervalSince(leftAt) >= TimeInterval(rawValue)
+            let secondsAway = now.timeIntervalSince(leftAt)
+            // Záporná doba = někdo mezitím posunul hodiny telefonu zpátky. Radši zamknout.
+            return secondsAway < 0 || secondsAway >= TimeInterval(rawValue)
         }
     }
 
@@ -49,6 +51,10 @@ final class AppLockService {
     // Právě probíhá ověření Face ID (je vidět systémové okno).
     private(set) var isAuthenticating = false
 
+    // Je aplikace na obrazovce? Mění se jen při odchodu na pozadí a při návratu (ne když je
+    // přes aplikaci systémové okno). Obrazovka Odemknutí podle toho nabídne Face ID.
+    private(set) var isAppActive = false
+
     // Hláška po vynuceném odhlášení (vyčerpané pokusy na PIN). Kořenová obrazovka
     // ji ukáže v okně až na Úvodu, proto ji odhlášení nemaže.
     var signOutNotice: String?
@@ -64,7 +70,9 @@ final class AppLockService {
     }
 
     init() {
-        let isPINSet = Keychain.load(Keys.pin) != nil
+        // PIN chybí, jen když v Keychain opravdu není. iOS může aplikaci spustit na pozadí
+        // v zamčeném telefonu, kdy Keychain nejde číst – tehdy se bere jako nastavený.
+        let isPINSet = !Keychain.isEmpty(Keys.pin)
         self.isPINSet = isPINSet
         // Po spuštění aplikace je s nastaveným PINem vždy zamčeno.
         self.isLocked = isPINSet
@@ -85,7 +93,11 @@ final class AppLockService {
     // Zkontroluje PIN a započítá pokus. Špatné pokusy se sčítají na obrazovce
     // Odemknutí i při změně PINu, takže hádání nepomůže ani jedna cesta.
     func checkPIN(_ pin: String) -> PINCheckResult {
-        guard var record = loadRecord() else { return .tooManyAttempts }
+        guard var record = loadRecord() else {
+            // Záznam nejde přečíst (poškozený), PIN tedy není s čím porovnat.
+            signOutNotice = "PIN se v telefonu nepodařilo přečíst, proto jsme vás odhlásili. Přihlaste se heslem a nastavte si nový PIN."
+            return .tooManyAttempts
+        }
         let result = record.check(pin)
         // Počítadlo pokusů se změnilo, proto se záznam uloží znovu.
         try? saveRecord(record)
@@ -163,8 +175,16 @@ final class AppLockService {
         }
     }
 
+    // Ověří majitele přes Face ID před citlivou akcí (smazání účtu). Když Face ID není
+    // zapnuté nebo ověření neprojde, vrátí false a obrazovka si řekne o PIN.
+    // reason = text v systémovém okně, např. „Potvrzení smazání účtu“.
+    func confirmWithBiometrics(reason: String) async -> Bool {
+        guard isBiometricsEnabled else { return false }
+        return await authenticateWithBiometrics(reason: reason)
+    }
+
     // Ukáže systémové okno Face ID a vrátí, jestli ověření prošlo.
-    private func authenticateWithBiometrics() async -> Bool {
+    private func authenticateWithBiometrics(reason: String = "Odemknutí přehledu investic") async -> Bool {
         // Během ověření je aplikace neaktivní (přes ni je systémové okno),
         // kryt v přepínači aplikací se ale ukázat nemá.
         isAuthenticating = true
@@ -176,7 +196,7 @@ final class AppLockService {
         do {
             return try await context.evaluatePolicy(
                 .deviceOwnerAuthenticationWithBiometrics,
-                localizedReason: "Odemknutí přehledu investic"
+                localizedReason: reason
             )
         } catch {
             return false
@@ -188,15 +208,23 @@ final class AppLockService {
     // Volá kořenová obrazovka, když aplikace přejde na pozadí.
     func appMovedToBackground() {
         leftAt = Date()
+        isAppActive = false
     }
 
     // Volá kořenová obrazovka po návratu do aplikace. Když byla aplikace na pozadí
     // aspoň tak dlouho, jak je nastavené v Zamknout po, zamkne se.
     func appBecameActive() {
+        // Při spuštění na pozadí nemusel jít Keychain přečíst (viz init). Teď už to jde,
+        // a když v něm PIN není, nastavení PINu se ukáže správně.
+        if isPINSet, Keychain.isEmpty(Keys.pin) {
+            isPINSet = false
+            isLocked = false
+        }
         if isPINSet, let leftAt, lockDelay.shouldLock(leftAt: leftAt, now: Date()) {
             isLocked = true
         }
         leftAt = nil
+        isAppActive = true
     }
 
     // MARK: - Odhlášení

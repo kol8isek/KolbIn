@@ -25,49 +25,17 @@ struct CreatePINView: View {
     @State private var isSaving = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            VStack(spacing: 10) {
-                Text(title)
-                    .textStyle(.heading1)
-                    .foregroundStyle(Color(.textPrimary))
-                    .accessibilityAddTraits(.isHeader)
-                Text(subtitle)
-                    .textStyle(.textRegular)
-                    .foregroundStyle(Color(.textSecondary))
-                    .multilineTextAlignment(.center)
-            }
-            .padding(.top, 16)
-
-            PINDots(filledCount: pin.count, shakes: shakes)
-                .padding(.top, 40)
-
-            // Místo pro chybu je vyhrazené pořád, aby se klávesnice neposouvala.
-            Group {
-                if let errorMessage {
-                    FormErrorText(errorMessage)
-                        .fixedSize()
-                } else {
-                    Text(" ").textStyle(.descriptionRegular)
+        PINEntryLayout(title: title, subtitle: subtitle, filledCount: pin.count,
+                       errorMessage: errorMessage, shakes: shakes,
+                       onDigit: addDigit, onDelete: deleteDigit)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if isOnboarding {
+                    ToolbarItem(placement: .principal) {
+                        StepProgress(count: 3, current: 2)
+                    }
                 }
             }
-            .padding(.top, 16)
-
-            Spacer(minLength: 16)
-
-            NumberPad(onDigit: addDigit, onDelete: deleteDigit)
-                .padding(.bottom, 16)
-        }
-        .padding(.horizontal, 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(.bgCanvas))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if isOnboarding {
-                ToolbarItem(placement: .principal) {
-                    StepProgress(count: 3, current: 2)
-                }
-            }
-        }
     }
 
     // Při změně z Více se nejdřív ověřuje současný PIN. Při prvním nastavení žádný není.

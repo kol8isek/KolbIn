@@ -2,7 +2,7 @@ import Foundation
 
 // Řádek tabulky price_history – zavírací cena aktiva v jednom dni.
 // Cena je vždy v měně aktiva (asset.currency). Načítají se jen sloupce, které aplikace
-// potřebuje (id_asset, price_date, close_price).
+// potřebuje (viz SupabasePriceProvider).
 struct PricePoint: Decodable, Equatable {
     let assetId: Int
     let priceDate: Date      // den (DateOnly – půlnoc v UTC)

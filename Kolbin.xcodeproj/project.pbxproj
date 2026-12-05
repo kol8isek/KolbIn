@@ -111,6 +111,9 @@
 		0A20000000000000000000A2 /* CachedMarketData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000A2 /* CachedMarketData.swift */; };
 		0A20000000000000000000A3 /* MarketDataCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000A3 /* MarketDataCache.swift */; };
 		0A20000000000000000000A4 /* MarketDataCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000A4 /* MarketDataCacheTests.swift */; };
+		0A20000000000000000000A5 /* CoverWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000A5 /* CoverWindow.swift */; };
+		0A20000000000000000000A6 /* ConfirmPINView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000A6 /* ConfirmPINView.swift */; };
+		0A20000000000000000000A7 /* DiscardChangesDialog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000A7 /* DiscardChangesDialog.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -230,6 +233,9 @@
 		0A10000000000000000000A2 /* CachedMarketData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CachedMarketData.swift; sourceTree = "<group>"; };
 		0A10000000000000000000A3 /* MarketDataCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketDataCache.swift; sourceTree = "<group>"; };
 		0A10000000000000000000A4 /* MarketDataCacheTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketDataCacheTests.swift; sourceTree = "<group>"; };
+		0A10000000000000000000A5 /* CoverWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverWindow.swift; sourceTree = "<group>"; };
+		0A10000000000000000000A6 /* ConfirmPINView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfirmPINView.swift; sourceTree = "<group>"; };
+		0A10000000000000000000A7 /* DiscardChangesDialog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscardChangesDialog.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -309,6 +315,7 @@
 				0A1000000000000000000010 /* MainApp.swift */,
 				0A1000000000000000000052 /* RootView.swift */,
 				0A1000000000000000000053 /* MainTabView.swift */,
+				0A10000000000000000000A5 /* CoverWindow.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -349,6 +356,7 @@
 				0A1000000000000000000074 /* StepProgress.swift */,
 				0A1000000000000000000082 /* PickerField.swift */,
 				0A1000000000000000000091 /* DashedButtonLabel.swift */,
+				0A10000000000000000000A7 /* DiscardChangesDialog.swift */,
 			);
 			path = DesignSystem;
 			sourceTree = "<group>";
@@ -434,6 +442,7 @@
 				0A1000000000000000000079 /* DeleteAccountView.swift */,
 				0A100000000000000000007A /* WelcomeChartIllustration.swift */,
 				0A100000000000000000007B /* WelcomeNewsIllustration.swift */,
+				0A10000000000000000000A6 /* ConfirmPINView.swift */,
 			);
 			path = Auth;
 			sourceTree = "<group>";
@@ -695,6 +704,9 @@
 				0A20000000000000000000A0 /* ErrorCancellation.swift in Sources */,
 				0A20000000000000000000A2 /* CachedMarketData.swift in Sources */,
 				0A20000000000000000000A3 /* MarketDataCache.swift in Sources */,
+				0A20000000000000000000A5 /* CoverWindow.swift in Sources */,
+				0A20000000000000000000A6 /* ConfirmPINView.swift in Sources */,
+				0A20000000000000000000A7 /* DiscardChangesDialog.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
