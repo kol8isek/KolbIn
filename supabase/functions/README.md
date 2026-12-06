@@ -117,8 +117,8 @@ a `count_api_request` (denní limity funkcí `prices` a `asset-search`). Pořad�
 
 Rozhraní EODHD pro průběh dne má data až několik hodin po skončení obchodování, proto
 si server dnešní průběh skládá sám: plánovač každých 15 minut zavolá funkci `intraday`
-a ta uloží aktuální cenu aktiv, která si někdo za poslední týden otevřel v grafu 1D.
-Plánovač používá adresu projektu a tajný klíč z Vaultu, které jsi uložil u kurzů ČNB.
+a ta uloží aktuální cenu aktiv, která si někdo za poslední týden otevřel v grafu 1D
+a která už mají doplněný poslední obchodní den. Plánovač používá adresu projektu a tajný klíč z Vaultu, které jsi uložil u kurzů ČNB.
 
 1. **SQL:** v SQL Editoru spusť `supabase/sql/006_ceny_behem_dne.sql`. Přidá sloupec
    `asset.intraday_requested_at`, funkci `intraday_collect_list` a dvě naplánované
@@ -142,6 +142,16 @@ Plánovač používá adresu projektu a tajný klíč z Vaultu, které jsi ulož
 Spotřeba dotazů na EODHD: první otevření aktiva v 1D stojí 5 dotazů, plánovač pak 1 dotaz
 na aktivum každých 15 minut, když se s ním obchoduje, jinak jednou za hodinu (u akcie
 asi 30–45 dotazů denně, u kryptoměny 96). Bezplatný klíč s 20 dotazy denně na to nestačí.
+
+Bezplatný tarif EODHD ceny během dne nemá, takže se den nedoplní a plánovač se na EODHD
+neptá. Aktiva vyzkoušená s klíčem `demo` ale doplněný den mají a plánovač by se na ně
+ptal i tvým klíčem. Bez placeného tarifu proto plánovač vypni:
+
+```sql
+select cron.unschedule('ceny-behem-dne');
+```
+
+Znovu ho zapneš opětovným spuštěním souboru 006.
 
 ## Přechod na VPS
 

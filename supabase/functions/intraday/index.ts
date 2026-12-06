@@ -5,7 +5,8 @@
 // obchodování, u kryptoměn se zpožděním i 8 hodin. Dnešní průběh si proto server
 // skládá sám: plánovač (pg_cron, soubor supabase/sql/006) funkci volá každých 15 minut
 // a ta uloží aktuální cenu (rozhraní real-time, zpožděné asi o 15 minut) každého
-// aktiva, které si někdo za poslední týden otevřel v grafu 1D.
+// aktiva, které si někdo za poslední týden otevřel v grafu 1D a které už má doplněný
+// poslední obchodní den.
 //
 // Funkci volají dva:
 //   - aplikace {"asset_ids": [1, 5]} s přihlášením uživatele: aktiva označí jako
@@ -305,12 +306,15 @@ async function collect(admin: SupabaseClient, apiKey: string): Promise<number> {
   return saved;
 }
 
-// Má se cena aktiva zkontrolovat teď? Kryptoměny a aktiva bez cen vždy. Ostatní, když
-// se s nimi obchoduje: poslední cena je mladší než 75 minut, nebo je doba, kdy se s nimi
-// obchodovalo minule (o víkendu ne). Jinak jen v celou hodinu – tak se pozná i otevření
-// burzy po víkendu, po svátku nebo po změně času.
+// Má se cena aktiva zkontrolovat teď? Aktivum bez cen ne: den mu doplní aplikace přes
+// rozhraní intraday, až si ho někdo otevře v 1D. Bez tarifu s cenami během dne se tak
+// plánovač na EODHD vůbec neptá. Kryptoměny vždy. Ostatní, když se s nimi obchoduje:
+// poslední cena je mladší než 75 minut, nebo je doba, kdy se s nimi obchodovalo minule
+// (o víkendu ne). Jinak jen v celou hodinu – tak se pozná i otevření burzy po víkendu,
+// po svátku nebo po změně času.
 function isDue(asset: CollectedAsset, now: number): boolean {
-  if (asset.asset_type === "crypto" || !asset.first_time || !asset.last_time) return true;
+  if (!asset.first_time || !asset.last_time) return false;
+  if (asset.asset_type === "crypto") return true;
   const last = toSeconds(asset.last_time);
   if (now - last <= OPEN_MINUTES * 60) return true;
   if (new Date(now * 1000).getUTCMinutes() < STEP_MINUTES) return true;
