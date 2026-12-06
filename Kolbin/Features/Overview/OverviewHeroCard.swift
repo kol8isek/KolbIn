@@ -4,14 +4,14 @@ import SwiftUI
 // všech účtů, ziskem za zvolené období, grafem z teček a přepínačem období.
 struct OverviewHeroCard: View {
     let value: Decimal                  // celková hodnota dnes, v Kč
-    let performance: PeriodPerformance  // graf a zisk za zvolené období
+    // Graf a zisk za zvolené období; nil = graf 1D zatím nemá ceny během dne.
+    let performance: PeriodPerformance?
     let step: ColumnStep                // jak daleko od sebe jsou sloupce grafu
     @Binding var period: ChartPeriod
     // Ceny a kurzy se teprve načítají a čísla by byla neúplná – místo nich kolečko.
     var isWaiting = false
-
-    // Období na přepínači. 1D (průběh dne) přibude v kroku 4.3.
-    static let periods: [ChartPeriod] = [.month, .halfYear, .year, .all]
+    // Ceny během dne (graf 1D) se teprve načítají – místo grafu kolečko.
+    var isLoadingChart = false
 
     @Environment(\.locale) private var locale
 
@@ -33,20 +33,26 @@ struct OverviewHeroCard: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                         .numberTransition(value: value)
-                    profitRow
+                    if let performance {
+                        profitRow(performance)
+                    }
                 }
             }
 
             if !isWaiting {
-                ValueDotChart(values: performance.points.map(\.value),
-                              labels: Self.labels(for: step, dates: performance.points.map(\.date), locale: locale))
-                    // VoiceOver přečte graf jako jeden prvek s nejnižší a nejvyšší hodnotou.
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Graf hodnoty portfolia")
-                    .accessibilityValue(chartDescription)
+                if let performance {
+                    ValueDotChart(values: performance.points.map(\.value),
+                                  labels: Self.labels(for: step, dates: performance.points.map(\.date), locale: locale))
+                        // VoiceOver přečte graf jako jeden prvek s nejnižší a nejvyšší hodnotou.
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Graf hodnoty portfolia")
+                        .accessibilityValue(chartDescription(performance))
+                } else {
+                    chartPlaceholder
+                }
             }
 
-            PeriodPicker(selection: $period, surface: .brand, periods: Self.periods)
+            PeriodPicker(selection: $period, surface: .brand)
                 // Přepínač má jen svou přirozenou výšku, ani když je kolem víc místa.
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -57,22 +63,39 @@ struct OverviewHeroCard: View {
         .cardShadow()
     }
 
+    // Místo grafu 1D, dokud nejsou ceny během dne: kolečko, nebo vysvětlení.
+    // Výška zhruba jako graf, aby se karta při přepínání nezmenšovala.
+    @ViewBuilder private var chartPlaceholder: some View {
+        Group {
+            if isLoadingChart {
+                ProgressView()
+                    .tint(.white)
+            } else {
+                Text("Průběh posledního obchodního dne zatím nemáme.")
+                    .textStyle(.descriptionRegular)
+                    .foregroundStyle(.white.opacity(0.85))
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 90)
+    }
+
     // „↗ 137 980 Kč · 12,4 %  za poslední rok“. Když se vedle sebe nevejdou
     // (velké písmo), je text pod štítkem.
-    private var profitRow: some View {
+    private func profitRow(_ performance: PeriodPerformance) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {
-                profitBadge
+                profitBadge(performance)
                 periodText
             }
             VStack(alignment: .leading, spacing: 6) {
-                profitBadge
+                profitBadge(performance)
                 periodText
             }
         }
     }
 
-    private var profitBadge: some View {
+    private func profitBadge(_ performance: PeriodPerformance) -> some View {
         let profit = performance.profit
         var text = abs(profit).formatted(.currency(code: "CZK").precision(.fractionLength(0)).locale(locale))
         if let percent = performance.percent {
@@ -87,7 +110,7 @@ struct OverviewHeroCard: View {
             .environment(\.colorScheme, .dark)
             // VoiceOver šipku nevidí, dostane proto čísla se znaménkem.
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(accessibilityProfit)
+            .accessibilityLabel(accessibilityProfit(performance))
     }
 
     private var periodText: some View {
@@ -97,7 +120,7 @@ struct OverviewHeroCard: View {
             .lineLimit(1)
     }
 
-    private var accessibilityProfit: String {
+    private func accessibilityProfit(_ performance: PeriodPerformance) -> String {
         var text = "Zisk \(period.profitPeriodText) "
             + performance.profit.formatted(.currency(code: "CZK").precision(.fractionLength(0))
                 .sign(strategy: .always()).locale(locale))
@@ -109,7 +132,7 @@ struct OverviewHeroCard: View {
     }
 
     // „Nejnižší 1 100 000 Kč, nejvyšší 1 248 530 Kč“ pro VoiceOver.
-    private var chartDescription: String {
+    private func chartDescription(_ performance: PeriodPerformance) -> String {
         let values = performance.points.map(\.value)
         guard let low = values.min(), let high = values.max() else { return "" }
         let format = Decimal.FormatStyle.Currency(code: "CZK").precision(.fractionLength(0)).locale(locale)
@@ -119,12 +142,24 @@ struct OverviewHeroCard: View {
     // MARK: - Popisky sloupců
 
     // Popisky pod sloupci podle kroku grafu. Popisků je jen tolik, aby se nepřekrývaly.
-    static func labels(for step: ColumnStep, dates: [Date], locale: Locale) -> [String?] {
+    // timeZone: v jaké zóně se ukazují hodiny grafu 1D (v aplikaci zóna telefonu).
+    static func labels(for step: ColumnStep, dates: [Date], locale: Locale,
+                       timeZone: TimeZone = .current) -> [String?] {
         dates.indices.map { index in
             let date = dates[index]
             // Kolikátý sloupec od konce (dnešek je 0) – popisky se počítají od dneška.
             let fromEnd = dates.count - 1 - index
             switch step {
+            case .minutes(let stepMinutes):
+                // Graf 1D: celé hodiny („15:00“), a jen každá druhá, třetí… hodina,
+                // aby mezi popisky bylo aspoň 6 sloupců.
+                let columnsPerHour = 60 / stepMinutes
+                let everyHours = [1, 2, 3, 4, 6, 12].first { $0 * columnsPerHour >= 6 } ?? 12
+                var calendar = Calendar(identifier: .gregorian)
+                calendar.timeZone = timeZone
+                let time = calendar.dateComponents([.hour, .minute], from: date)
+                guard time.minute == 0, (time.hour ?? 0) % everyHours == 0 else { return nil }
+                return date.formatted(Date.FormatStyle(locale: locale, timeZone: timeZone).hour().minute())
             case .day:
                 // Každý sedmý den: „5. 12.“, „28. 11.“…
                 return fromEnd % 7 == 0 ? DateOnly.dayAndMonth(date, locale: locale) : nil
@@ -167,7 +202,7 @@ private extension ChartPeriod {
     // Za jaké období je zisk („za poslední rok“).
     var profitPeriodText: String {
         switch self {
-        case .day: return "za dnešek"
+        case .day: return "za poslední obchodní den"
         case .month: return "za poslední měsíc"
         case .halfYear: return "za posledních 6 měsíců"
         case .year: return "za poslední rok"

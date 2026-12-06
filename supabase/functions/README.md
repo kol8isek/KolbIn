@@ -14,9 +14,10 @@ Anthropic…) se nastavují v administraci jako Secrets.
 | `cnb-rates` | stáhne kurzy ČNB do tabulky `exchange_rate` (a doplní dny, kdy plánovač neběžel); spouští ji plánovač, ne aplikace | 3.1 |
 | `prices` | poslední ceny aktiv z EODHD do `price_history` (historie jednou celá, pak jednou denně poslední týden a aktuální cena nejvýš jednou za 15 minut) | 3.2 |
 | `asset-search` | hledání aktiv na burzách (EODHD) a jejich přidání do tabulky `asset` (FIGI z OpenFIGI) | 3.2 |
+| `intraday` | ceny během dne pro graf 1D do `price_intraday`: plánovač každých 15 minut uloží aktuální ceny aktiv, která si někdo za poslední týden otevřel v 1D; nové aktivum dostane poslední ukončený obchodní den | 4.3 |
 
 Denní limity na uživatele (konstanty na začátku funkcí): `prices` 300 volání,
-`asset-search` 50 volání. Počítají se v tabulce `api_usage` databázovou funkcí
+`asset-search` 50 volání, `intraday` 100 volání. Počítají se v tabulce `api_usage` databázovou funkcí
 `count_api_request` ze souboru `supabase/sql/005_hledani_a_limity.sql` – jedním
 příkazem, takže limit nepřekročí ani souběžná volání. Funkce `prices` a `asset-search`
 proto potřebují, aby byl soubor 005 v databázi spuštěný.
@@ -112,6 +113,36 @@ a `count_api_request` (denní limity funkcí `prices` a `asset-search`). Pořad�
    První dotaz najde „ČEZ a.s.“ podle názvu bez diakritiky, druhý vrátí Apple jako
    první řádek.
 
+## Ceny během dne (`intraday`, SQL 006)
+
+Rozhraní EODHD pro průběh dne má data až několik hodin po skončení obchodování, proto
+si server dnešní průběh skládá sám: plánovač každých 15 minut zavolá funkci `intraday`
+a ta uloží aktuální cenu aktiv, která si někdo za poslední týden otevřel v grafu 1D.
+Plánovač používá adresu projektu a tajný klíč z Vaultu, které jsi uložil u kurzů ČNB.
+
+1. **SQL:** v SQL Editoru spusť `supabase/sql/006_ceny_behem_dne.sql`. Přidá sloupec
+   `asset.intraday_requested_at`, funkci `intraday_collect_list` a dvě naplánované
+   úlohy (`ceny-behem-dne` každých 15 minut, `ceny-behem-dne-uklid` denně ve 3:30 UTC).
+2. **Nasazení:** funkci `intraday` nasaď stejně jako ostatní (body 1–5 v části Nasazení).
+   Ověřování přihlášení (JWT) nech zapnuté. Tajnou proměnnou `EODHD_API_KEY` už má.
+   Než funkci nasadíš, plánovač dostává odpověď 404 – nevadí to.
+3. **Kontrola:** v aplikaci otevři u Applu nebo Bitcoinu graf 1D (s klíčem `demo` jiná
+   aktiva nefungují). V SQL Editoru pak (každý dotaz zvlášť):
+
+   ```sql
+   select id_asset, count(*), min(price_time), max(price_time) from public.price_intraday group by id_asset;
+   select jobname, schedule from cron.job;
+   select status_code, content, created from net._http_response order by created desc limit 3;
+   ```
+
+   První dotaz ukáže ceny posledního obchodního dne (u akcie asi 27 cen po 15 minutách,
+   u kryptoměny 96). Poslední dotaz ukáže odpovědi funkce plánovači, např. `{"saved":2}`
+   (`{"saved":0}` znamená, že se od minula neobchodovalo, třeba o víkendu).
+
+Spotřeba dotazů na EODHD: první otevření aktiva v 1D stojí 5 dotazů, plánovač pak 1 dotaz
+na aktivum každých 15 minut, když se s ním obchoduje, jinak jednou za hodinu (u akcie
+asi 30–45 dotazů denně, u kryptoměny 96). Bezplatný klíč s 20 dotazy denně na to nestačí.
+
 ## Přechod na VPS
 
 Složky funkcí se zkopírují do složky funkcí vlastní instalace Supabase
@@ -119,5 +150,5 @@ Složky funkcí se zkopírují do složky funkcí vlastní instalace Supabase
 na VPS použije starší proměnnou `SUPABASE_SERVICE_ROLE_KEY`, pokud tam
 `SUPABASE_SECRET_KEYS` není. Stejně tak `cnb-rates`: do Vaultu se na VPS uloží adresa
 vlastní instalace a její `service_role` klíč, pak se spustí `003` a jednorázové
-stažení historie. Pro `prices` a `asset-search` se znovu nastaví `EODHD_API_KEY`
-(a případně `OPENFIGI_API_KEY`).
+stažení historie. Pro `prices`, `asset-search` a `intraday` se znovu nastaví `EODHD_API_KEY`
+(a případně `OPENFIGI_API_KEY`) a po souboru 006 se plánovač cen během dne rozběhne sám.

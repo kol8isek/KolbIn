@@ -90,6 +90,29 @@ enum SampleData {
         return history
     }()
 
+    // Ceny během posledního obchodního dne pro graf 1D, po 15 minutách v měně aktiva:
+    // Apple 27. 11. od 14:30 do 21:00 UTC (burza v New Yorku), ETF 27. 11. od 8:00 do 16:30
+    // UTC (Frankfurt) a bitcoin 24 hodin do 29. 11. 21:00 UTC. Poslední cena je stejná
+    // jako v prices; dřív je cena o pár promile níž a trochu kolísá.
+    static let intraday: [IntradayPoint] = {
+        let wave = [0, 4, -3, 6, 2, -2]   // kolísání v promile
+        // count cen po 15 minutách, poslední v okamžiku end.
+        func day(assetId: Int, end: String, count: Int) -> [IntradayPoint] {
+            guard let last = prices.first(where: { $0.assetId == assetId }),
+                  let endTime = IntradayPoint.date(from: end) else { return [] }
+            return (0..<count).map { index in
+                let quartersToEnd = count - 1 - index
+                let change = -(quartersToEnd * 30) / count + wave[quartersToEnd % wave.count]
+                return IntradayPoint(assetId: assetId,
+                                     time: endTime.addingTimeInterval(TimeInterval(-quartersToEnd * 15 * 60)),
+                                     price: last.closePrice * Decimal(1000 + change) / 1000)
+            }
+        }
+        return day(assetId: 1, end: "2026-11-27T21:00:00Z", count: 27)
+            + day(assetId: 10, end: "2026-11-27T16:30:00Z", count: 35)
+            + day(assetId: 14, end: "2026-11-29T21:00:00Z", count: 96)
+    }()
+
     // Kurzy ČNB pro ukázkové transakce a ceny.
     static let rates: [ExchangeRate] = [
         ExchangeRate(currency: "USD", rateDate: tradeDate("2026-09-30"), rate: Decimal(22710) / 1000),

@@ -9,10 +9,16 @@ enum AssetChart {
     // Začátek období grafu. Na rozdíl od Přehledu nezáleží na prvním obchodu:
     // Vše ukazuje celou historii, kterou server má.
     static func startDate(for period: ChartPeriod, today: Date) -> Date {
-        if period == .all {
+        switch period {
+        case .all:
             return historyStart
+        case .day:
+            // Graf 1D kreslí ceny během dne (IntradayChart). Denní ceny stačí za poslední
+            // dva týdny – změna za den potřebuje předchozí obchodní den i po víkendu a svátcích.
+            return DateOnly.calendar.date(byAdding: .day, value: -14, to: today) ?? today
+        default:
+            return PortfolioHistory.startDate(for: period, firstTrade: today, today: today)
         }
-        return PortfolioHistory.startDate(for: period, firstTrade: today, today: today)
     }
 
     // Body grafu: cena každého dne přepočtená na koruny kurzem ČNB z toho dne

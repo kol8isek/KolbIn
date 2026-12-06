@@ -6,6 +6,7 @@ import SwiftUI
 //
 // Cena i graf jsou v korunách: cena každého dne × kurz ČNB z toho dne. Data se berou
 // nejdřív z telefonu a co chybí, doplní server (MarketDataService.loadAssetPrices).
+// Graf 1D ukazuje ceny během posledního obchodního dne po 15 minutách (loadIntraday).
 // Upozornění přibude v kroku 5.2 (zatím je tlačítko šedé), hvězdička Sledovat v kroku
 // 5.1 a novinky v kroku 6.1.
 struct AssetDetailView: View {
@@ -21,15 +22,14 @@ struct AssetDetailView: View {
     // Období grafu; výchozí měsíc jako ve Figmě.
     @State private var period: ChartPeriod = .month
     @State private var prices = AssetPrices()
+    // Ceny během posledního obchodního dne pro graf 1D (v měně aktiva).
+    @State private var intraday: [IntradayPoint] = []
     // Den pod prstem v grafu (nil = nic není vybrané).
     @State private var selectedDate: Date?
     // Kolik načítání právě běží – při rychlém přepínání období se mohou překrývat.
     @State private var runningLoads = 0
     @State private var loadError: String?
     @State private var isAddingTransaction = false
-
-    // Období na přepínači. 1D (průběh dne) přibude v kroku 4.3.
-    private let periods: [ChartPeriod] = [.month, .halfYear, .year, .all]
 
     var body: some View {
         ScrollView {
@@ -44,7 +44,7 @@ struct AssetDetailView: View {
                         .frame(height: 240)
                         // Graf vede přes celou šířku obrazovky, jako ve Figmě.
                         .padding(.horizontal, -Spacing.screenPadding)
-                    PeriodPicker(selection: $period, periods: periods)
+                    PeriodPicker(selection: $period)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -116,6 +116,9 @@ struct AssetDetailView: View {
         let isHeld = isHeld
         // Nejdřív to, co má telefon – obrazovka se ukáže hned, bez čekání na síť.
         prices = marketData.cachedAssetPrices(for: asset, from: from, isHeld: isHeld)
+        if period == .day {
+            intraday = marketData.cachedIntraday(for: [asset.id], isHeld: isHeld)[asset.id] ?? []
+        }
         runningLoads += 1
         defer { runningLoads -= 1 }
 
@@ -129,6 +132,11 @@ struct AssetDetailView: View {
             // U drženého aktiva cenu při obnovení už stáhl load výše, proto force jen u ostatních.
             prices = try await marketData.loadAssetPrices(for: asset, from: from, isHeld: isHeld,
                                                           force: force && !isHeld)
+            // Graf 1D: ceny během dne. Do 15 minut od poslední kontroly se server neptá.
+            if period == .day {
+                intraday = try await marketData.loadIntraday(for: [asset.id], isHeld: isHeld,
+                                                             force: force)[asset.id] ?? []
+            }
             loadError = nil
         } catch where error.isCancellation || Task.isCancelled {
             // Zrušené načítání (jiné období, odchod z obrazovky) není chyba.
@@ -277,15 +285,18 @@ struct AssetDetailView: View {
 
     // MARK: - Graf
 
+    // 1D: ceny během posledního obchodního dne, ostatní období: ceny po dnech.
     @ViewBuilder private var chartArea: some View {
-        let points = AssetChart.points(prices: prices.history, currency: asset.currency, converter: prices.converter)
+        let points = period == .day
+            ? IntradayChart.points(prices: intraday, currency: asset.currency, converter: prices.converter)
+            : AssetChart.points(prices: prices.history, currency: asset.currency, converter: prices.converter)
         if points.count >= 2 {
-            AssetPriceChart(points: points, selectedDate: $selectedDate)
+            AssetPriceChart(points: points, selectedDate: $selectedDate, showsTime: period == .day)
         } else if isLoading {
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            Text("Pro toto období zatím nemáme ceny.")
+            Text(period == .day ? "Průběh posledního obchodního dne zatím nemáme." : "Pro toto období zatím nemáme ceny.")
                 .textStyle(.textRegular)
                 .foregroundStyle(Color(.textSecondary))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -530,7 +541,7 @@ private struct InformationRow: View {
     .environment(PortfolioService(portfolios: SampleData.portfolios, brokers: SampleData.brokers))
     .environment(TransactionService(transactions: SampleData.transactions + [secondBuy], assets: SampleData.assets))
     .environment(MarketDataService(prices: SampleData.prices, rates: SampleData.rates,
-                                   history: SampleData.priceHistory))
+                                   history: SampleData.priceHistory, intraday: SampleData.intraday))
     .environment(\.locale, Locale(identifier: "cs_CZ"))
 }
 
@@ -541,7 +552,7 @@ private struct InformationRow: View {
     .environment(PortfolioService(portfolios: SampleData.portfolios, brokers: SampleData.brokers))
     .environment(TransactionService(transactions: SampleData.transactions, assets: SampleData.assets))
     .environment(MarketDataService(prices: SampleData.prices, rates: SampleData.rates,
-                                   history: SampleData.priceHistory))
+                                   history: SampleData.priceHistory, intraday: SampleData.intraday))
     .environment(\.locale, Locale(identifier: "cs_CZ"))
     .preferredColorScheme(.dark)
 }

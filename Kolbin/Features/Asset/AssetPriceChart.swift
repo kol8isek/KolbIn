@@ -5,10 +5,12 @@ import SwiftUI
 // a vpravo nejvyšší a nejnižší cena období. Když uživatel přejede prstem po grafu,
 // ukáže se cena vybraného dne s čárkovanou svislou čarou a tečkou.
 struct AssetPriceChart: View {
-    let points: [ValuePoint]          // cena v Kč po dnech, od nejstarší
+    let points: [ValuePoint]          // cena v Kč po dnech (u 1D po čtvrthodinách), od nejstarší
     // Okamžik pod prstem (chartXSelection), nil = nic není vybrané. Patří obrazovce,
     // aby šel výběr zrušit při změně období.
     @Binding var selectedDate: Date?
+    // Graf 1D: popisek vybraného bodu ukáže i čas.
+    var showsTime = false
 
     @Environment(\.locale) private var locale
 
@@ -72,7 +74,7 @@ struct AssetPriceChart: View {
     // „12. 10.  5 390 Kč“ v bílé kapsli nad vybraným dnem.
     private func selectionLabel(_ point: ValuePoint) -> some View {
         HStack(spacing: 8) {
-            Text(DateOnly.dayAndMonth(point.date, locale: locale))
+            Text(dateText(point.date))
                 .foregroundStyle(Color(.textSecondary))
             Text(currency(point.value))
                 .textStyle(.descriptionBold)
@@ -87,6 +89,15 @@ struct AssetPriceChart: View {
         .cardShadow()
         // Průhledný okraj: u kraje obrazovky popisek nepřiléhá až k okraji.
         .padding(.horizontal, 12)
+    }
+
+    // „12. 10.“; u grafu 1D čas v časové zóně telefonu: „15:45“, a když to není
+    // dnešek, i den: „4. 12. 15:45“.
+    private func dateText(_ date: Date) -> String {
+        guard showsTime else { return DateOnly.dayAndMonth(date, locale: locale) }
+        let time = date.formatted(Date.FormatStyle(locale: locale).hour().minute())
+        let day = DateOnly.day(of: date)
+        return day == DateOnly.today ? time : "\(DateOnly.dayAndMonth(day, locale: locale)) \(time)"
     }
 
     // „max 5 520“ – bez měny, aby popisek nezakrýval čáru víc, než je nutné.

@@ -10,12 +10,18 @@ protocol PriceProvider {
     func recentPrices(for assetIds: [Int], since: Date) async throws -> [PricePoint]
     // Uložená historie denních cen od daného dne (pro grafy). Nic neobnovuje.
     func priceHistory(for assetIds: [Int], from: Date) async throws -> [PricePoint]
+    // Uložené ceny během posledního obchodního dne (graf 1D). Nic neobnovuje.
+    func intradayPrices(for assetIds: [Int]) async throws -> [IntradayPoint]
+    // Požádá o ceny během dne: aktiva se začnou průběžně ukládat a aktivum, které ještě
+    // žádné nemá, dostane poslední ukončený obchodní den. Vrátí uložené ceny.
+    func requestIntradayPrices(for assetIds: [Int]) async throws -> [IntradayPoint]
 }
 
 // Ceny ze společné mezipaměti na serveru (tabulka price_history), kterou plní
 // serverová funkce prices. Nejdřív se čte tabulka (jeden dotaz pro všechna aktiva);
 // funkce se volá jen pro aktiva, jejichž cena chybí, je testovací, nebo ji server
-// naposledy stáhl před víc než 15 minutami.
+// naposledy stáhl před víc než 15 minutami. Ceny během dne pro graf 1D jsou v tabulce
+// price_intraday, kterou plní serverová funkce intraday.
 struct SupabasePriceProvider: PriceProvider {
     // Jak dlouho je cena čerstvá (stejně jako ve funkci prices).
     static let freshMinutes: Double = 15
@@ -95,6 +101,48 @@ struct SupabasePriceProvider: PriceProvider {
             "prices", options: FunctionInvokeOptions(body: Request(assetIds: assetIds)))
         return response.prices
     }
+
+    // MARK: Ceny během dne (graf 1D)
+
+    // Ceny během dne z tabulky price_intraday – jeden dotaz pro všechna aktiva, po stránkách
+    // (20 aktiv × 27 cen akcie je přes 500 řádků, kryptoměna má 96 cen).
+    func intradayPrices(for assetIds: [Int]) async throws -> [IntradayPoint] {
+        guard !assetIds.isEmpty else { return [] }
+        let pageSize = 1000
+        var all: [IntradayPoint] = []
+        while true {
+            let page: [IntradayPoint] = try await supabase.from("price_intraday")
+                .select("id_asset, price_time, price")
+                .in("id_asset", values: assetIds)
+                .order("id_asset")
+                .order("price_time")
+                .range(from: all.count, to: all.count + pageSize - 1)
+                .execute()
+                .value
+            all += page
+            if page.count < pageSize {
+                return all
+            }
+        }
+    }
+
+    // Serverová funkce intraday: aktiva označí jako otevřená v grafu 1D (plánovač pak
+    // jejich ceny týden ukládá), chybějící doplní a vrátí ceny. Po 50 aktivech.
+    func requestIntradayPrices(for assetIds: [Int]) async throws -> [IntradayPoint] {
+        struct Request: Encodable {
+            let assetIds: [Int]
+            enum CodingKeys: String, CodingKey { case assetIds = "asset_ids" }
+        }
+        struct Response: Decodable { let prices: [IntradayPoint] }
+        var all: [IntradayPoint] = []
+        for start in stride(from: 0, to: assetIds.count, by: maxAssetsPerRequest) {
+            let batch = Array(assetIds.dropFirst(start).prefix(maxAssetsPerRequest))
+            let response: Response = try await supabase.functions.invoke(
+                "intraday", options: FunctionInvokeOptions(body: Request(assetIds: batch)))
+            all += response.prices
+        }
+        return all
+    }
 }
 
 // Tržní data pro výpočty: poslední ceny aktiv, kurzy ČNB a pro grafy na Přehledu
@@ -114,6 +162,8 @@ struct SupabasePriceProvider: PriceProvider {
 // Detail aktiva (krok 4.2) si stejným způsobem doplní historii za zvolené období a kurzy
 // měny aktiva. Aktiva, která uživatel nedrží (otevřená z hledání), se neukládají do telefonu,
 // ale do druhého skladu jen v paměti, který zmizí se zavřením aplikace.
+//
+// Ceny během dne (graf 1D, krok 4.3) se načítají, až když uživatel přepne graf na 1D.
 @MainActor
 @Observable
 final class MarketDataService {
@@ -147,9 +197,19 @@ final class MarketDataService {
     // Kdy se aplikace naposledy ptala na nové kurzy dané měny (Detail aktiva je
     // kontroluje jen pro měnu aktiva, ne pro všechny najednou).
     private var ratesAskedAt: [String: Date] = [:]
+    // Kdy se aplikace naposledy ptala serveru na ceny aktiva během dne – zvlášť pro
+    // telefon a pro sklad v paměti (ze stejného důvodu jako u denních cen).
+    private var intradayAskedAt: [Int: Date] = [:]
+    private var memoryIntradayAskedAt: [Int: Date] = [:]
+    // Kdy aplikace naposledy zavolala serverovou funkci intraday pro aktivum.
+    private var intradayRequestedAt: [Int: Date] = [:]
 
     // Jak často se kontrolují nové kurzy ČNB (vyhlašují se jednou denně).
     static let ratesCheckInterval: TimeInterval = 60 * 60
+    // Jak často aplikace serverové funkci intraday připomene, že aktivum chce v grafu 1D.
+    // Plánovač na serveru ukládá ceny aktiv otevřených v 1D za poslední týden, proto
+    // stačí jednou denně.
+    static let intradayRequestInterval: TimeInterval = 24 * 60 * 60
     // Za kolik posledních dní přicházejí ceny s každou kontrolou (přes víkendy a svátky).
     static let recentDays = 14
 
@@ -160,8 +220,9 @@ final class MarketDataService {
     }
 
     // Služba rovnou s daty, bez serveru – pro náhledy (#Preview).
-    // prices: poslední cena každého aktiva, history: starší ceny pro grafy.
-    init(prices: [PricePoint], rates: [ExchangeRate], history: [PricePoint] = []) {
+    // prices: poslední cena každého aktiva, history: starší ceny pro grafy,
+    // intraday: ceny během dne pro graf 1D.
+    init(prices: [PricePoint], rates: [ExchangeRate], history: [PricePoint] = [], intraday: [IntradayPoint] = []) {
         self.priceProvider = SupabasePriceProvider()
         self.cache = MarketDataCache(inMemory: true)
         self.prices = Dictionary(uniqueKeysWithValues: prices.map { ($0.assetId, $0) })
@@ -180,6 +241,13 @@ final class MarketDataService {
         // Historie je „úplná“, aby se náhled nepokoušel stahovat ji ze serveru.
         let fullRange = HistoryRange(from: .distantPast, until: DateOnly.today)
         cache.saveHistoryRanges(Dictionary(uniqueKeysWithValues: prices.map { ($0.assetId, fullRange) }))
+        // Ceny během dne jsou čerstvé – ani na ně se náhled serveru neptá.
+        let assetIds = prices.map(\.assetId)
+        cache.replaceIntradayPrices(intraday, for: assetIds)
+        for assetId in assetIds {
+            intradayAskedAt[assetId] = Date()
+            intradayRequestedAt[assetId] = Date()
+        }
     }
 
     // Načte ceny aktiv a kurzy měn pro všechny transakce uživatele.
@@ -405,6 +473,58 @@ final class MarketDataService {
 
     private func ratesStore(for currency: String, isHeld: Bool) -> MarketDataCache {
         isInPhone(currency, isHeld: isHeld) ? cache : memoryCache
+    }
+
+    // MARK: - Ceny během dne (graf 1D)
+
+    // Ceny během posledního obchodního dne, jak je má telefon (nebo paměť) – hned a bez sítě.
+    // isHeld: aktiva uživatele (telefon), jinak aktivum otevřené z hledání (paměť).
+    func cachedIntraday(for assetIds: [Int], isHeld: Bool) -> [Int: [IntradayPoint]] {
+        (isHeld ? cache : memoryCache).intradayPrices(for: assetIds)
+    }
+
+    // Doplní ze serveru ceny během dne (graf 1D) a vrátí je, u každého aktiva od nejstarší.
+    //   1. tabulku price_intraday přečte nejvýš jednou za 15 minut (jeden dotaz pro všechna
+    //      aktiva) – plánovač na serveru ji obnovuje každých 15 minut,
+    //   2. serverovou funkci intraday zavolá jen pro aktiva, která na serveru ceny ještě
+    //      nemají, a jednou denně pro ostatní, aby je plánovač ukládal i další týden.
+    // force: obnovení stažením dolů – zeptá se serveru, i když se ptal před chvílí.
+    func loadIntraday(for assetIds: [Int], isHeld: Bool, force: Bool = false) async throws -> [Int: [IntradayPoint]] {
+        let store = isHeld ? cache : memoryCache
+        let now = Date()
+        let askedAt = isHeld ? intradayAskedAt : memoryIntradayAskedAt
+        let staleIds = force ? assetIds : assetIds.filter { Self.needsPriceCheck(checkedAt: askedAt[$0], now: now) }
+        guard !staleIds.isEmpty else {
+            return store.intradayPrices(for: assetIds)
+        }
+
+        // 1. Tabulka na serveru.
+        var points = try await priceProvider.intradayPrices(for: staleIds)
+
+        // 2. Serverová funkce pro aktiva bez cen a pro ta, o která se dnes ještě nežádalo.
+        let withPrices = Set(points.map(\.assetId))
+        let requestIds = staleIds.filter { id in
+            guard withPrices.contains(id), let requestedAt = intradayRequestedAt[id] else { return true }
+            return now.timeIntervalSince(requestedAt) >= Self.intradayRequestInterval
+        }
+        if !requestIds.isEmpty {
+            let requested = try await priceProvider.requestIntradayPrices(for: requestIds)
+            // Ceny od funkce jsou novější než ceny z tabulky (mohla doplnit chybějící den).
+            points = points.filter { !requestIds.contains($0.assetId) } + requested
+            for id in requestIds {
+                intradayRequestedAt[id] = now
+            }
+        }
+
+        store.replaceIntradayPrices(points, for: staleIds)
+        for id in staleIds {
+            if isHeld {
+                intradayAskedAt[id] = now
+            } else {
+                memoryIntradayAskedAt[id] = now
+            }
+        }
+        return store.intradayPrices(for: assetIds)
     }
 
     // MARK: - Kurz pro formulář transakce

@@ -1,9 +1,9 @@
 import Foundation
 import SwiftData
 
-// Kopie tržních dat v telefonu (SwiftData). Telefon si drží ceny a kurzy jen pro
-// aktiva a měny uživatele, aby se obrazovky ukázaly hned a bez sítě. Při odhlášení
-// se kopie smaže (MarketDataCache.deleteAll).
+// Kopie tržních dat v telefonu (SwiftData). Telefon si drží ceny (denní i ceny během
+// dne pro graf 1D) a kurzy jen pro aktiva a měny uživatele, aby se obrazovky ukázaly
+// hned a bez sítě. Při odhlášení se kopie smaže (MarketDataCache.deleteAll).
 //
 // Peníze se ukládají jako text („232.15“), ne jako Decimal: SwiftData by Decimal
 // v databázi telefonu uložila jako desetinné číslo s plovoucí čárkou a hodnota by se
@@ -46,6 +46,24 @@ final class CachedRate {
 
     var exchangeRate: ExchangeRate {
         ExchangeRate(currency: currency, rateDate: rateDate, rate: decimal(from: rateText), amount: amount)
+    }
+}
+
+// Cena aktiva během dne (kopie řádku tabulky price_intraday, graf 1D).
+@Model
+final class CachedIntradayPrice {
+    var assetId: Int
+    var priceTime: Date          // okamžik, ke kterému cena platí
+    var priceText: String        // cena jako text
+
+    init(point: IntradayPoint) {
+        self.assetId = point.assetId
+        self.priceTime = point.time
+        self.priceText = point.price.description
+    }
+
+    var point: IntradayPoint {
+        IntradayPoint(assetId: assetId, time: priceTime, price: decimal(from: priceText))
     }
 }
 

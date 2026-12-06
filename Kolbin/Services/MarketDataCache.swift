@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 // Sklad tržních dat v telefonu (SwiftData): denní ceny aktiv (poslední i historie
-// pro grafy) a kurzy ČNB. MarketDataService z něj čte nejdřív a na server se ptá, jen když tu data chybí
+// pro grafy), ceny během dne (graf 1D) a kurzy ČNB. MarketDataService z něj čte nejdřív a na server se ptá, jen když tu data chybí
 // nebo jsou stará. Pro celou aplikaci je jeden (shared); testy a náhledy si vytvoří
 // vlastní, jen v paměti.
 @MainActor
@@ -44,7 +44,10 @@ final class MarketDataCache {
     private static let storeURL = URL.cachesDirectory.appending(path: "MarketData.store")
 
     private static func openStore(_ configuration: ModelConfiguration) -> ModelContext? {
+        // Nový model (CachedIntradayPrice z kroku 4.3) SwiftData do existujícího souboru
+        // přidá sama. Kdyby to nešlo, soubor se smaže a založí znovu (viz init).
         guard let container = try? ModelContainer(for: CachedPrice.self, CachedRate.self, CachedHistoryRange.self,
+                                                  CachedIntradayPrice.self,
                                                   configurations: configuration) else { return nil }
         return ModelContext(container)
     }
@@ -103,11 +106,12 @@ final class MarketDataCache {
     }
 
     // Smaže ceny aktiv, která uživatel už nemá (telefon drží jen data jeho aktiv),
-    // i s jejich záznamem o historii.
+    // i s jejich záznamem o historii a cenami během dne.
     func deletePrices(exceptFor assetIds: Set<Int>) {
         let keep = Array(assetIds)
         try? context?.delete(model: CachedPrice.self, where: #Predicate { !keep.contains($0.assetId) })
         try? context?.delete(model: CachedHistoryRange.self, where: #Predicate { !keep.contains($0.assetId) })
+        try? context?.delete(model: CachedIntradayPrice.self, where: #Predicate { !keep.contains($0.assetId) })
         save()
     }
 
@@ -174,6 +178,33 @@ final class MarketDataCache {
         save()
     }
 
+    // MARK: - Ceny během dne (graf 1D)
+
+    // Ceny aktiv během posledního obchodního dne, u každého aktiva od nejstarší.
+    func intradayPrices(for assetIds: [Int]) -> [Int: [IntradayPoint]] {
+        let descriptor = FetchDescriptor<CachedIntradayPrice>(
+            predicate: #Predicate { assetIds.contains($0.assetId) },
+            sortBy: [SortDescriptor(\.priceTime)]
+        )
+        var prices: [Int: [IntradayPoint]] = [:]
+        for row in fetch(descriptor) {
+            prices[row.assetId, default: []].append(row.point)
+        }
+        return prices
+    }
+
+    // Nahradí ceny během dne zadaných aktiv cenami ze serveru. Server drží jen poslední
+    // obchodní den, proto se starší ceny smažou celé (aktivum, které na serveru ceny
+    // nemá, je nemá ani v telefonu).
+    func replaceIntradayPrices(_ prices: [IntradayPoint], for assetIds: [Int]) {
+        guard let context, !assetIds.isEmpty else { return }
+        try? context.delete(model: CachedIntradayPrice.self, where: #Predicate { assetIds.contains($0.assetId) })
+        for price in prices where assetIds.contains(price.assetId) {
+            context.insert(CachedIntradayPrice(point: price))
+        }
+        save()
+    }
+
     // MARK: - Kurzy
 
     // Kurzy zadaných měn od daného dne, od nejstaršího.
@@ -236,6 +267,7 @@ final class MarketDataCache {
         try? context?.delete(model: CachedPrice.self)
         try? context?.delete(model: CachedRate.self)
         try? context?.delete(model: CachedHistoryRange.self)
+        try? context?.delete(model: CachedIntradayPrice.self)
         save()
         ratesCheckedAt = nil
     }

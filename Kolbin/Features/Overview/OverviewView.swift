@@ -4,6 +4,8 @@ import SwiftUI
 // období, rychlá akce Transakce, karty Moje účty a Dnešní pohyby. Hledací pole pod
 // nadpisem hledá aktiva: klepnutím na pole začne hledání, systém ukáže Zrušit a místo
 // obsahu Přehledu výsledky. Stažením dolů se načtou znovu účty, transakce, ceny i kurzy.
+// Graf 1D ukazuje hodnotu všech účtů během posledního obchodního dne; ceny během dne
+// se načtou, až když uživatel 1D zvolí.
 // Složení portfolia (krok 4.4), Novinky (6.1), zvonek s upozorněními a další rychlé
 // akce (5.2, 7.2, 7.3) přibudou v dalších krocích.
 struct OverviewView: View {
@@ -21,6 +23,11 @@ struct OverviewView: View {
     // Období grafu; výchozí rok jako ve Figmě.
     @State private var period: ChartPeriod = .year
     @State private var isAddingTransaction = false
+    // Ceny během posledního obchodního dne držených aktiv pro graf 1D.
+    @State private var intraday: [Int: [IntradayPoint]] = [:]
+    // Kolik načítání cen během dne právě běží – při rychlém přepínání se mohou překrývat.
+    @State private var runningIntradayLoads = 0
+    @State private var intradayError: String?
 
     // Kolik nejvíc pozic ukáže Dnešní pohyby.
     private let movesCount = 5
@@ -74,6 +81,12 @@ struct OverviewView: View {
             .task(id: transactionService.transactions) {
                 await marketData.load(for: transactionService.transactions, assets: transactionService.assets,
                                       includeHistory: true)
+            }
+            // Ceny během dne pro graf 1D: při zvolení 1D a po změně držených aktiv.
+            // Mimo 1D je id prázdný seznam a nenačte se nic.
+            .task(id: period == .day ? heldAssetIds : []) {
+                guard period == .day else { return }
+                await loadIntraday(force: false)
             }
         }
     }
@@ -135,12 +148,7 @@ struct OverviewView: View {
         let summaries = PositionCalculator.summaries(transactions: transactions, assets: transactionService.assets,
                                                      prices: marketData.prices, converter: marketData.converter)
         let total = PositionCalculator.combined(Array(summaries.values))
-        // Graf a zisk za zvolené období.
-        let columns = PortfolioHistory.columns(for: period, firstTrade: firstTrade, today: today)
-        let performance = PortfolioHistory.performance(
-            start: PortfolioHistory.startDate(for: period, firstTrade: firstTrade, today: today),
-            columns: columns.dates, transactions: transactions, assets: transactionService.assets,
-            latest: marketData.prices, history: marketData.history, converter: marketData.converter)
+        let chart = chartData(firstTrade: firstTrade, today: today)
         let isWaiting = isWaitingForPrices(total)
 
         return ScrollView {
@@ -151,8 +159,9 @@ struct OverviewView: View {
                         .textStyle(.descriptionRegular)
                         .foregroundStyle(Color(.textSecondary))
 
-                    OverviewHeroCard(value: total.value, performance: performance, step: columns.step,
-                                     period: $period, isWaiting: isWaiting)
+                    OverviewHeroCard(value: total.value, performance: chart.performance, step: chart.step,
+                                     period: $period, isWaiting: isWaiting,
+                                     isLoadingChart: runningIntradayLoads > 0)
 
                     if !isWaiting, let notice = incompleteNotice(total) {
                         Label(notice, systemImage: "exclamationmark.triangle.fill")
@@ -278,6 +287,56 @@ struct OverviewView: View {
         return Array(moves.sorted { abs($0.change) > abs($1.change) }.prefix(movesCount))
     }
 
+    // MARK: - Graf
+
+    // Graf a zisk za zvolené období a krok sloupců grafu. 1D se počítá z cen během dne
+    // (IntradayChart), ostatní období z denních cen (PortfolioHistory).
+    // performance je nil, když pro 1D ceny během dne zatím nejsou.
+    private func chartData(firstTrade: Date, today: Date) -> (performance: PeriodPerformance?, step: ColumnStep) {
+        let transactions = transactionService.transactions
+        if period == .day {
+            let day = IntradayChart.performance(transactions: transactions, assets: transactionService.assets,
+                                                latest: marketData.prices, history: marketData.history,
+                                                intraday: intraday, converter: marketData.converter)
+            return (day?.performance, day?.step ?? .minutes(15))
+        }
+        let columns = PortfolioHistory.columns(for: period, firstTrade: firstTrade, today: today)
+        let performance = PortfolioHistory.performance(
+            start: PortfolioHistory.startDate(for: period, firstTrade: firstTrade, today: today),
+            columns: columns.dates, transactions: transactions, assets: transactionService.assets,
+            latest: marketData.prices, history: marketData.history, converter: marketData.converter)
+        return (performance, columns.step)
+    }
+
+    // Aktiva, která uživatel teď drží v některém účtu (seřazená, aby se dala porovnat).
+    private var heldAssetIds: [Int] {
+        let summaries = PositionCalculator.summaries(transactions: transactionService.transactions,
+                                                     assets: transactionService.assets,
+                                                     prices: marketData.prices, converter: marketData.converter)
+        let total = PositionCalculator.combined(Array(summaries.values))
+        return Set(total.positions.filter { $0.quantity > 0 }.map(\.asset.id)).sorted()
+    }
+
+    // Načte ceny během dne držených aktiv. Nejdřív ukáže, co má telefon; server se
+    // do 15 minut od poslední kontroly neptá (force: zeptat se i tak).
+    private func loadIntraday(force: Bool) async {
+        let assetIds = heldAssetIds
+        guard !assetIds.isEmpty else { return }
+        intraday = marketData.cachedIntraday(for: assetIds, isHeld: true)
+        runningIntradayLoads += 1
+        defer { runningIntradayLoads -= 1 }
+        do {
+            intraday = try await marketData.loadIntraday(for: assetIds, isHeld: true, force: force)
+            intradayError = nil
+        } catch where error.isCancellation || Task.isCancelled {
+            // Zrušené načítání (jiné období, odchod z obrazovky) není chyba.
+        } catch {
+            intradayError = error is URLError
+                ? "Nejste připojeni k internetu. Průběh dne je naposledy uložený."
+                : "Průběh dne se nepodařilo načíst. Zkuste to prosím znovu."
+        }
+    }
+
     // MARK: - Pomocné funkce
 
     // „Sobota 5. prosince“ podle nastavení telefonu, s velkým písmenem na začátku.
@@ -296,19 +355,25 @@ struct OverviewView: View {
         if let loadError = marketData.loadError {
             return loadError
         }
+        if period == .day, let intradayError {
+            return intradayError
+        }
         if !total.positionsWithoutPrice.isEmpty || !total.missingRates.isEmpty {
             return "Některé ceny nebo kurzy chybí, součet není úplný. Podrobnosti jsou v detailu účtu."
         }
         return nil
     }
 
-    // Načte znovu účty, transakce a s nimi ceny, kurzy i historii. force: zeptat se
-    // serveru i na ceny a kurzy, které má telefon čerstvé.
+    // Načte znovu účty, transakce a s nimi ceny, kurzy, historii a u grafu 1D i ceny
+    // během dne. Serveru se zeptá i na data, která má telefon čerstvá.
     private func reload() async {
         await portfolioService.load()
         await transactionService.load()
         await marketData.load(for: transactionService.transactions, assets: transactionService.assets,
                               force: true, includeHistory: true)
+        if period == .day {
+            await loadIntraday(force: true)
+        }
     }
 }
 
@@ -354,7 +419,7 @@ private struct QuickActionButton: View {
         .environment(PortfolioService(portfolios: SampleData.portfolios, brokers: SampleData.brokers))
         .environment(TransactionService(transactions: SampleData.transactions, assets: SampleData.assets))
         .environment(MarketDataService(prices: SampleData.prices, rates: SampleData.rates,
-                                       history: SampleData.priceHistory))
+                                       history: SampleData.priceHistory, intraday: SampleData.intraday))
         .environment(\.locale, Locale(identifier: "cs_CZ"))
 }
 

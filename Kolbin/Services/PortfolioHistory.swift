@@ -13,8 +13,10 @@ struct PeriodPerformance {
     let percent: Decimal?      // zisk jako podíl (0,124 = 12,4 %), nil když není z čeho počítat
 }
 
-// Jak daleko od sebe jsou sloupce grafu.
-enum ColumnStep {
+// Jak daleko od sebe jsou sloupce grafu. minutes: graf 1D (IntradayChart) po 15, 30
+// nebo 60 minutách – hodnota v závorce je počet minut.
+enum ColumnStep: Equatable {
+    case minutes(Int)
     case day, week, month, quarter, year
 }
 
@@ -38,7 +40,7 @@ enum PortfolioHistory {
     // Den, ke kterému se počítá hodnota „na začátku“ období.
     static func startDate(for period: ChartPeriod, firstTrade: Date, today: Date) -> Date {
         switch period {
-        case .day: return adding(.day, -1, to: today)     // 1D má vlastní graf (krok 4.3)
+        case .day: return adding(.day, -1, to: today)     // 1D má vlastní graf (IntradayChart)
         case .month: return adding(.month, -1, to: today)
         case .halfYear: return adding(.month, -6, to: today)
         case .year: return adding(.year, -1, to: today)

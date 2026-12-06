@@ -122,6 +122,8 @@
 		0A20000000000000000000AD /* AssetChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AD /* AssetChart.swift */; };
 		0A20000000000000000000AE /* AssetChartTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AE /* AssetChartTests.swift */; };
 		0A20000000000000000000AF /* AssetPriceChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AF /* AssetPriceChart.swift */; };
+		0A20000000000000000000AG /* IntradayChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AG /* IntradayChart.swift */; };
+		0A20000000000000000000AH /* IntradayChartTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AH /* IntradayChartTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -252,6 +254,8 @@
 		0A10000000000000000000AD /* AssetChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetChart.swift; sourceTree = "<group>"; };
 		0A10000000000000000000AE /* AssetChartTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetChartTests.swift; sourceTree = "<group>"; };
 		0A10000000000000000000AF /* AssetPriceChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetPriceChart.swift; sourceTree = "<group>"; };
+		0A10000000000000000000AG /* IntradayChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntradayChart.swift; sourceTree = "<group>"; };
+		0A10000000000000000000AH /* IntradayChartTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntradayChartTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -323,6 +327,7 @@
 				0A10000000000000000000A4 /* MarketDataCacheTests.swift */,
 				0A10000000000000000000A9 /* PortfolioHistoryTests.swift */,
 				0A10000000000000000000AE /* AssetChartTests.swift */,
+				0A10000000000000000000AH /* IntradayChartTests.swift */,
 			);
 			path = KolbinTests;
 			sourceTree = "<group>";
@@ -407,6 +412,7 @@
 				0A10000000000000000000A3 /* MarketDataCache.swift */,
 				0A10000000000000000000A8 /* PortfolioHistory.swift */,
 				0A10000000000000000000AD /* AssetChart.swift */,
+				0A10000000000000000000AG /* IntradayChart.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -737,6 +743,7 @@
 				0A20000000000000000000AC /* AccountValueCard.swift in Sources */,
 				0A20000000000000000000AD /* AssetChart.swift in Sources */,
 				0A20000000000000000000AF /* AssetPriceChart.swift in Sources */,
+				0A20000000000000000000AG /* IntradayChart.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -757,6 +764,7 @@
 				0A20000000000000000000A4 /* MarketDataCacheTests.swift in Sources */,
 				0A20000000000000000000A9 /* PortfolioHistoryTests.swift in Sources */,
 				0A20000000000000000000AE /* AssetChartTests.swift in Sources */,
+				0A20000000000000000000AH /* IntradayChartTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

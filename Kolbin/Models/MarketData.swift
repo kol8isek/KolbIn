@@ -68,3 +68,52 @@ struct ExchangeRate: Decodable, Equatable {
         amount = try container.decode(Int.self, forKey: .amount)
     }
 }
+
+// Řádek tabulky price_intraday – cena aktiva v jednom okamžiku posledního obchodního
+// dne (graf 1D). Cena je v měně aktiva, stejně jako v price_history.
+struct IntradayPoint: Decodable, Equatable {
+    let assetId: Int
+    let time: Date           // okamžik, ke kterému cena platí
+    let price: Decimal
+
+    enum CodingKeys: String, CodingKey {
+        case assetId = "id_asset"
+        case time = "price_time"
+        case price
+    }
+
+    init(assetId: Int, time: Date, price: Decimal) {
+        self.assetId = assetId
+        self.time = time
+        self.price = price
+    }
+
+    // Čas přichází jako text ve formátu ISO 8601 („2026-12-04T21:00:00+00:00“) a převádí
+    // se tady: odpověď serverové funkce čte supabase-swift obyčejným JSONDecoderem, který
+    // takový text na datum sám nepřevede.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        assetId = try container.decode(Int.self, forKey: .assetId)
+        price = try container.decode(Decimal.self, forKey: .price)
+        let text = try container.decode(String.self, forKey: .time)
+        guard let time = Self.date(from: text) else {
+            throw DecodingError.dataCorruptedError(forKey: .time, in: container,
+                                                   debugDescription: "Neplatný čas \(text)")
+        }
+        self.time = time
+    }
+
+    // Převodníky času ve formátu ISO 8601: s desetinami sekundy („…21:00:00.000Z“, posílá
+    // serverová funkce) a bez nich („…21:00:00+00:00“, posílá tabulka). Vytvoření
+    // převodníku je pomalé, proto jsou jen dva pro celou aplikaci.
+    private static let fractionalFormatter: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
+    private static let wholeSecondsFormatter = ISO8601DateFormatter()
+
+    static func date(from text: String) -> Date? {
+        fractionalFormatter.date(from: text) ?? wholeSecondsFormatter.date(from: text)
+    }
+}

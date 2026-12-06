@@ -221,10 +221,6 @@ final class MarketDataCacheTests: XCTestCase {
         XCTAssertNil(service.loadError)
     }
 
-    // MARK: - Pomocné funkce
-
-    // Zdroj cen s danými řádky; počítá, kolikrát se aplikace ptala na poslední ceny
-    // a od kterého dne chtěla historii.
     // Detail aktiva: aktivum, které uživatel nedrží, se do telefonu neukládá – jen do paměti,
     // kde zůstane, dokud aplikace běží (podruhé se nic nestahuje). Když ho uživatel drží,
     // uloží se do telefonu.
@@ -257,6 +253,62 @@ final class MarketDataCacheTests: XCTestCase {
         XCTAssertEqual(phone.history(for: [9], from: monthAgo)[9]?.count, 31)
     }
 
+    // MARK: - Ceny během dne (graf 1D)
+
+    // Sklad nahradí ceny během dne aktiva celé (server drží jen poslední den) a smaže
+    // je s ostatními cenami aktiva, které uživatel už nemá.
+    func testIntradayPricesAreReplaced() {
+        let cache = MarketDataCache(inMemory: true)
+        let friday = [intradayPoint(1, minutes: 0, price: 10), intradayPoint(1, minutes: 15, price: 11)]
+        let monday = [intradayPoint(1, minutes: 3 * 24 * 60, price: 12)]
+
+        cache.replaceIntradayPrices(friday + [intradayPoint(2, minutes: 0, price: 50)], for: [1, 2])
+        XCTAssertEqual(cache.intradayPrices(for: [1])[1], friday)
+
+        cache.replaceIntradayPrices(monday, for: [1])
+        XCTAssertEqual(cache.intradayPrices(for: [1, 2])[1], monday)
+        XCTAssertEqual(cache.intradayPrices(for: [1, 2])[2]?.count, 1)
+
+        cache.deletePrices(exceptFor: [1])
+        XCTAssertNil(cache.intradayPrices(for: [1, 2])[2])
+    }
+
+    // Graf 1D: tabulka se čte nejvýš jednou za 15 minut, serverová funkce se volá pro
+    // aktivum bez cen a jednou denně pro ostatní (aby je plánovač ukládal dál).
+    func testIntradayLoadAsksServerOnlyWhenNeeded() async throws {
+        let provider = IntradayPriceProvider(table: [intradayPoint(1, minutes: 0, price: 10)],
+                                             lastDay: [intradayPoint(2, minutes: 0, price: 50),
+                                                       intradayPoint(2, minutes: 15, price: 51)])
+        let phone = MarketDataCache(inMemory: true)
+        let service = MarketDataService(priceProvider: provider, cache: phone)
+
+        let first = try await service.loadIntraday(for: [1, 2], isHeld: true)
+        XCTAssertEqual(first[1]?.count, 1)
+        XCTAssertEqual(first[2]?.count, 2)
+        XCTAssertEqual(provider.tableCallCount, 1)
+        XCTAssertEqual(provider.requestedIds, [[1, 2]])
+        XCTAssertEqual(phone.intradayPrices(for: [1, 2])[2]?.count, 2)
+
+        // Podruhé do 15 minut: jen z telefonu.
+        _ = try await service.loadIntraday(for: [1, 2], isHeld: true)
+        XCTAssertEqual(provider.tableCallCount, 1)
+
+        // Stažení dolů: tabulka znovu, funkce ne (obě aktiva už ceny mají a dnes se o ně žádalo).
+        _ = try await service.loadIntraday(for: [1, 2], isHeld: true, force: true)
+        XCTAssertEqual(provider.tableCallCount, 2)
+        XCTAssertEqual(provider.requestedIds.count, 1)
+    }
+
+    // MARK: - Pomocné funkce
+
+    // Cena během dne: minutes = kolik minut po 4. 12. 2026 8:00 UTC.
+    private func intradayPoint(_ assetId: Int, minutes: Int, price: Decimal) -> IntradayPoint {
+        IntradayPoint(assetId: assetId, time: Date(timeIntervalSince1970: 1_796_371_200 + TimeInterval(minutes * 60)),
+                      price: price)
+    }
+
+    // Zdroj cen s danými řádky; počítá, kolikrát se aplikace ptala na poslední ceny
+    // a od kterého dne chtěla historii.
     private final class HistoryPriceProvider: PriceProvider {
         let rows: [PricePoint]
         private(set) var recentCallCount = 0
@@ -275,6 +327,14 @@ final class MarketDataCacheTests: XCTestCase {
             historyStarts.append(from)
             return rows.filter { assetIds.contains($0.assetId) && $0.priceDate >= from }
         }
+
+        func intradayPrices(for assetIds: [Int]) async throws -> [IntradayPoint] {
+            []
+        }
+
+        func requestIntradayPrices(for assetIds: [Int]) async throws -> [IntradayPoint] {
+            []
+        }
     }
 
     // Zdroj cen, který žádnou cenu nemá a počítá, kolikrát se ho aplikace zeptala.
@@ -288,6 +348,43 @@ final class MarketDataCacheTests: XCTestCase {
 
         func priceHistory(for assetIds: [Int], from: Date) async throws -> [PricePoint] {
             []
+        }
+
+        func intradayPrices(for assetIds: [Int]) async throws -> [IntradayPoint] {
+            []
+        }
+
+        func requestIntradayPrices(for assetIds: [Int]) async throws -> [IntradayPoint] {
+            []
+        }
+    }
+
+    // Zdroj cen během dne jako na serveru: tabulka má ceny jen pro aktiva, o která
+    // se už někdo žádal; serverová funkce chybějící aktivum doplní. Počítá dotazy.
+    private final class IntradayPriceProvider: PriceProvider {
+        private var table: [IntradayPoint]
+        private let lastDay: [IntradayPoint]       // co funkce doplní chybějícímu aktivu
+        private(set) var tableCallCount = 0
+        private(set) var requestedIds: [[Int]] = []
+
+        init(table: [IntradayPoint], lastDay: [IntradayPoint]) {
+            self.table = table
+            self.lastDay = lastDay
+        }
+
+        func recentPrices(for assetIds: [Int], since: Date) async throws -> [PricePoint] { [] }
+        func priceHistory(for assetIds: [Int], from: Date) async throws -> [PricePoint] { [] }
+
+        func intradayPrices(for assetIds: [Int]) async throws -> [IntradayPoint] {
+            tableCallCount += 1
+            return table.filter { assetIds.contains($0.assetId) }
+        }
+
+        func requestIntradayPrices(for assetIds: [Int]) async throws -> [IntradayPoint] {
+            requestedIds.append(assetIds)
+            let stored = Set(table.map(\.assetId))
+            table += lastDay.filter { assetIds.contains($0.assetId) && !stored.contains($0.assetId) }
+            return table.filter { assetIds.contains($0.assetId) }
         }
     }
 
