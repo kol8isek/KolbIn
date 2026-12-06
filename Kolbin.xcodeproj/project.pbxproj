@@ -124,6 +124,11 @@
 		0A20000000000000000000AF /* AssetPriceChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AF /* AssetPriceChart.swift */; };
 		0A20000000000000000000AG /* IntradayChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AG /* IntradayChart.swift */; };
 		0A20000000000000000000AH /* IntradayChartTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AH /* IntradayChartTests.swift */; };
+		0A20000000000000000000AI /* PortfolioComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AI /* PortfolioComposition.swift */; };
+		0A20000000000000000000AJ /* CompositionDonut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AJ /* CompositionDonut.swift */; };
+		0A20000000000000000000AK /* PortfolioCompositionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AK /* PortfolioCompositionView.swift */; };
+		0A20000000000000000000AL /* OverviewCompositionCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AL /* OverviewCompositionCard.swift */; };
+		0A20000000000000000000AM /* PortfolioCompositionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AM /* PortfolioCompositionTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -256,6 +261,11 @@
 		0A10000000000000000000AF /* AssetPriceChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetPriceChart.swift; sourceTree = "<group>"; };
 		0A10000000000000000000AG /* IntradayChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntradayChart.swift; sourceTree = "<group>"; };
 		0A10000000000000000000AH /* IntradayChartTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntradayChartTests.swift; sourceTree = "<group>"; };
+		0A10000000000000000000AI /* PortfolioComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioComposition.swift; sourceTree = "<group>"; };
+		0A10000000000000000000AJ /* CompositionDonut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompositionDonut.swift; sourceTree = "<group>"; };
+		0A10000000000000000000AK /* PortfolioCompositionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioCompositionView.swift; sourceTree = "<group>"; };
+		0A10000000000000000000AL /* OverviewCompositionCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewCompositionCard.swift; sourceTree = "<group>"; };
+		0A10000000000000000000AM /* PortfolioCompositionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioCompositionTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -328,6 +338,7 @@
 				0A10000000000000000000A9 /* PortfolioHistoryTests.swift */,
 				0A10000000000000000000AE /* AssetChartTests.swift */,
 				0A10000000000000000000AH /* IntradayChartTests.swift */,
+				0A10000000000000000000AM /* PortfolioCompositionTests.swift */,
 			);
 			path = KolbinTests;
 			sourceTree = "<group>";
@@ -413,6 +424,7 @@
 				0A10000000000000000000A8 /* PortfolioHistory.swift */,
 				0A10000000000000000000AD /* AssetChart.swift */,
 				0A10000000000000000000AG /* IntradayChart.swift */,
+				0A10000000000000000000AI /* PortfolioComposition.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -480,6 +492,7 @@
 				0A10000000000000000000AA /* ValueDotChart.swift */,
 				0A10000000000000000000AB /* OverviewHeroCard.swift */,
 				0A10000000000000000000AC /* AccountValueCard.swift */,
+				0A10000000000000000000AL /* OverviewCompositionCard.swift */,
 			);
 			path = Overview;
 			sourceTree = "<group>";
@@ -499,6 +512,8 @@
 				0A1000000000000000000097 /* TransactionFormView.swift */,
 				0A100000000000000000009E /* PortfolioStatsCard.swift */,
 				0A100000000000000000009F /* PositionsCard.swift */,
+				0A10000000000000000000AJ /* CompositionDonut.swift */,
+				0A10000000000000000000AK /* PortfolioCompositionView.swift */,
 			);
 			path = Portfolios;
 			sourceTree = "<group>";
@@ -744,6 +759,10 @@
 				0A20000000000000000000AD /* AssetChart.swift in Sources */,
 				0A20000000000000000000AF /* AssetPriceChart.swift in Sources */,
 				0A20000000000000000000AG /* IntradayChart.swift in Sources */,
+				0A20000000000000000000AI /* PortfolioComposition.swift in Sources */,
+				0A20000000000000000000AJ /* CompositionDonut.swift in Sources */,
+				0A20000000000000000000AK /* PortfolioCompositionView.swift in Sources */,
+				0A20000000000000000000AL /* OverviewCompositionCard.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -765,6 +784,7 @@
 				0A20000000000000000000A9 /* PortfolioHistoryTests.swift in Sources */,
 				0A20000000000000000000AE /* AssetChartTests.swift in Sources */,
 				0A20000000000000000000AH /* IntradayChartTests.swift in Sources */,
+				0A20000000000000000000AM /* PortfolioCompositionTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

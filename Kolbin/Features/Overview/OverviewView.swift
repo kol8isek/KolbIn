@@ -5,9 +5,10 @@ import SwiftUI
 // nadpisem hledá aktiva: klepnutím na pole začne hledání, systém ukáže Zrušit a místo
 // obsahu Přehledu výsledky. Stažením dolů se načtou znovu účty, transakce, ceny i kurzy.
 // Graf 1D ukazuje hodnotu všech účtů během posledního obchodního dne; ceny během dne
-// se načtou, až když uživatel 1D zvolí.
-// Složení portfolia (krok 4.4), Novinky (6.1), zvonek s upozorněními a další rychlé
-// akce (5.2, 7.2, 7.3) přibudou v dalších krocích.
+// se načtou, až když uživatel 1D zvolí. Karta Složení portfolia ukazuje podíly podle
+// typu aktiva, „Detail“ otevře obrazovku Složení portfolia.
+// Novinky (6.1), zvonek s upozorněními a další rychlé akce (5.2, 7.2, 7.3) přibudou
+// v dalších krocích.
 struct OverviewView: View {
     // Klepnutí na „Vše“ u Moje účty přepne na záložku Portfolia (přepíná MainTabView).
     var showPortfolios: () -> Void = {}
@@ -23,6 +24,8 @@ struct OverviewView: View {
     // Období grafu; výchozí rok jako ve Figmě.
     @State private var period: ChartPeriod = .year
     @State private var isAddingTransaction = false
+    // Je otevřená obrazovka Složení portfolia (klepnutí na „Detail“ v kartě Složení)?
+    @State private var isShowingComposition = false
     // Ceny během posledního obchodního dne držených aktiv pro graf 1D.
     @State private var intraday: [Int: [IntradayPoint]] = [:]
     // Kolik načítání cen během dne právě běží – při rychlém přepínání se mohou překrývat.
@@ -59,6 +62,9 @@ struct OverviewView: View {
             // Klepnutí na kartu v Moje účty otevře Detail účtu.
             .navigationDestination(for: Portfolio.self) { portfolio in
                 PortfolioDetailView(portfolioId: portfolio.id)
+            }
+            .navigationDestination(isPresented: $isShowingComposition) {
+                PortfolioCompositionView()
             }
             .sheet(isPresented: $isAddingTransaction) {
                 // S jediným účtem je rovnou vybraný, jinak ho uživatel vybere ve formuláři.
@@ -175,6 +181,10 @@ struct OverviewView: View {
                     accountsSection(summaries: summaries, today: today, isWaiting: isWaiting)
                 }
 
+                if !isWaiting {
+                    compositionSection(summaries: summaries)
+                }
+
                 movesSection(summaries: summaries)
             }
             .padding(.horizontal, Spacing.screenPadding)
@@ -234,6 +244,21 @@ struct OverviewView: View {
                 .padding(.vertical, 8)
             }
             .padding(.horizontal, -Spacing.screenPadding)
+        }
+    }
+
+    // MARK: - Složení portfolia
+
+    // Karta s podíly podle typu aktiva. Bez oceněných pozic (žádné ceny) se nezobrazí.
+    @ViewBuilder private func compositionSection(summaries: [Int: PortfolioSummary]) -> some View {
+        let portfolios = portfolioService.portfolios
+        let slices = PortfolioComposition.slices(by: .type, summaries: summaries, portfolios: portfolios)
+        if !slices.isEmpty {
+            OverviewCompositionCard(
+                slices: slices,
+                assetCount: PortfolioComposition.groups(by: .asset, summaries: summaries,
+                                                        portfolios: portfolios).count,
+                showDetail: { isShowingComposition = true })
         }
     }
 

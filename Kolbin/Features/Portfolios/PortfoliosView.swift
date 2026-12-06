@@ -1,10 +1,11 @@
 import SwiftUI
 
-// Záložka Portfolia: souhrn všech účtů a seznam účtů u brokerů s jejich hodnotou.
-// Účet jde přidat (+ nahoře nebo tlačítkem pod seznamem), klepnutím otevřít Detail účtu
-// a podržením karty upravit nebo smazat. Stažením seznamu dolů se načtou znovu účty,
-// transakce, ceny i kurzy. Grafy a přepínač Účty | Všechny pozice | Složení přibudou
-// v krocích 4.x a 4.4.
+// Záložka Portfolia: souhrn všech účtů a pod ním přepínač Účty | Všechny pozice | Složení.
+// Účty: seznam účtů u brokerů s jejich hodnotou. Účet jde přidat (+ nahoře nebo
+// tlačítkem pod seznamem), klepnutím otevřít Detail účtu a podržením karty upravit nebo
+// smazat. Všechny pozice: pozice všech účtů, stejné aktivum ve více účtech v jednom řádku.
+// Složení otevře obrazovku Složení portfolia. Stažením seznamu dolů se načtou znovu
+// účty, transakce, ceny i kurzy.
 struct PortfoliosView: View {
     @Environment(PortfolioService.self) private var service
     @Environment(TransactionService.self) private var transactionService
@@ -15,6 +16,10 @@ struct PortfoliosView: View {
     @State private var editedPortfolio: Portfolio?
     // Účet, u kterého se čeká na potvrzení smazání.
     @State private var portfolioToDelete: Portfolio?
+    // Co je pod souhrnem: seznam účtů, nebo všechny pozice.
+    @State private var listMode: ListMode = .accounts
+    // Je otevřená obrazovka Složení portfolia (čip Složení)?
+    @State private var isShowingComposition = false
     // Velikost textu nastavená v telefonu (Dynamic Type).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -43,6 +48,9 @@ struct PortfoliosView: View {
                 // Klepnutí na pozici v Detailu účtu otevře Detail aktiva.
                 .navigationDestination(for: Asset.self) { asset in
                     AssetDetailView(asset: asset)
+                }
+                .navigationDestination(isPresented: $isShowingComposition) {
+                    PortfolioCompositionView()
                 }
                 .sheet(isPresented: $isCreating) {
                     PortfolioFormView(portfolio: nil)
@@ -138,26 +146,33 @@ struct PortfoliosView: View {
                     summaryCard(total, isWaiting: isWaitingForPrices(total))
                 }
 
-                ForEach(service.portfolios) { portfolio in
-                    let summary = summaries[portfolio.id]
-                    NavigationLink(value: portfolio) {
-                        PortfolioCard(portfolio: portfolio, broker: service.broker(for: portfolio),
-                                      summary: summary,
-                                      isWaiting: isLoadingTransactions || summary.map(isWaitingForPrices) == true)
-                    }
-                    .buttonStyle(PressableButtonStyle())
-                    // Menu po podržení prstu na kartě.
-                    .contextMenu {
-                        Button("Upravit", systemImage: "pencil") {
-                            editedPortfolio = portfolio
-                        }
-                        Button("Smazat", systemImage: "trash", role: .destructive) {
-                            portfolioToDelete = portfolio
-                        }
-                    }
-                }
+                modeChips
 
-                addButton
+                switch listMode {
+                case .accounts:
+                    ForEach(service.portfolios) { portfolio in
+                        let summary = summaries[portfolio.id]
+                        NavigationLink(value: portfolio) {
+                            PortfolioCard(portfolio: portfolio, broker: service.broker(for: portfolio),
+                                          summary: summary,
+                                          isWaiting: isLoadingTransactions || summary.map(isWaitingForPrices) == true)
+                        }
+                        .buttonStyle(PressableButtonStyle())
+                        // Menu po podržení prstu na kartě.
+                        .contextMenu {
+                            Button("Upravit", systemImage: "pencil") {
+                                editedPortfolio = portfolio
+                            }
+                            Button("Smazat", systemImage: "trash", role: .destructive) {
+                                portfolioToDelete = portfolio
+                            }
+                        }
+                    }
+
+                    addButton
+                case .positions:
+                    allPositions(total, isLoading: isLoadingTransactions)
+                }
             }
             .padding(.horizontal, Spacing.screenPadding)
             .padding(.bottom, 24)
@@ -190,6 +205,49 @@ struct PortfoliosView: View {
             text += " · \(assetCount.formatted()) \(czechPlural(assetCount, one: "aktivum", few: "aktiva", many: "aktiv"))"
         }
         return text
+    }
+
+    // MARK: - Přepínač a všechny pozice
+
+    // Co ukazuje seznam pod souhrnem.
+    private enum ListMode {
+        case accounts, positions
+    }
+
+    // Čipy Účty | Všechny pozice | Složení. První dva přepínají seznam pod souhrnem,
+    // Složení otevře samostatnou obrazovku. Při velkém písmu se dají posunout do strany.
+    private var modeChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                Chip(title: "Účty", isSelected: listMode == .accounts) {
+                    listMode = .accounts
+                }
+                Chip(title: "Všechny pozice", isSelected: listMode == .positions) {
+                    listMode = .positions
+                }
+                Chip(title: "Složení", isSelected: false) {
+                    isShowingComposition = true
+                }
+            }
+        }
+    }
+
+    // Pozice všech účtů v kartě Pozice (stejná jako v Detailu účtu). Stejné aktivum
+    // ve více účtech je jeden řádek se součtem kusů a hodnoty.
+    @ViewBuilder private func allPositions(_ total: PortfolioSummary, isLoading: Bool) -> some View {
+        let positions = PositionCalculator.mergedByAsset(total.positions)
+        if isLoading {
+            ProgressView()
+                .frame(maxWidth: .infinity, minHeight: 120)
+        } else if positions.isEmpty {
+            Card {
+                Text("V účtech zatím nejsou žádné pozice. Nákup zapíšete v detailu účtu.")
+                    .textStyle(.textRegular)
+                    .foregroundStyle(Color(.textSecondary))
+            }
+        } else {
+            PositionsCard(positions: positions)
+        }
     }
 
     // MARK: - Souhrn všech účtů

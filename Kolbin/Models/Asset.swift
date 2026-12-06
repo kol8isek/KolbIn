@@ -71,4 +71,14 @@ enum AssetType: String, Codable {
         case .fund: return "Fond"
         }
     }
+
+    // Název skupiny ve Složení portfolia („Krypto“ jako ve Figmě).
+    var groupTitle: String {
+        switch self {
+        case .stock: return "Akcie"
+        case .etf: return "ETF"
+        case .crypto: return "Krypto"
+        case .fund: return "Fondy"
+        }
+    }
 }

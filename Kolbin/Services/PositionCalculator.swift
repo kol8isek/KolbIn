@@ -240,6 +240,12 @@ enum PositionCalculator {
                         hasOversell: positions.contains { $0.hasOversell })
     }
 
+    // Pozice všech účtů, stejné aktivum ve více účtech sečtené do jedné (Všechny pozice
+    // na Portfoliích). Dictionary(grouping:) roztřídí pozice podle aktiva.
+    static func mergedByAsset(_ positions: [Position]) -> [Position] {
+        Dictionary(grouping: positions, by: \.asset.id).values.compactMap { total(of: $0) }
+    }
+
     // Souhrn více účtů dohromady (záložka Portfolia): pozice se dají za sebe (stejné
     // aktivum ve dvou účtech je tu dvakrát) a částky se sečtou.
     static func combined(_ summaries: [PortfolioSummary]) -> PortfolioSummary {

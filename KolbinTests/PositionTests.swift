@@ -174,6 +174,26 @@ final class PositionTests: XCTestCase {
         XCTAssertEqual(total.heldPositionCount, 2)          // stejné aktivum ve dvou účtech
     }
 
+    // Všechny pozice: stejné aktivum ve dvou účtech je jedna pozice se součtem kusů,
+    // pořizovací ceny i hodnoty; průměrná cena je vážený průměr obou účtů.
+    func testSameAssetInTwoAccountsIsMerged() {
+        let transactions = [
+            buy("2026-11-02", quantity: 10, price: 100),
+            inPortfolio(2, buy("2026-11-02", quantity: 30, price: 200)),
+        ]
+        let price = PricePoint(assetId: Self.cez.id, priceDate: day("2026-11-20"), closePrice: 300)
+        let summaries = PositionCalculator.summaries(transactions: transactions,
+                                                     assets: [Self.cez.id: Self.cez], prices: [Self.cez.id: price],
+                                                     converter: CurrencyConverter(rates: []))
+        let merged = PositionCalculator.mergedByAsset(PositionCalculator.combined(Array(summaries.values)).positions)
+
+        XCTAssertEqual(merged.count, 1)
+        XCTAssertEqual(merged.first?.quantity, 40)
+        XCTAssertEqual(merged.first?.costBasis, 7000)       // 10 × 100 + 30 × 200
+        XCTAssertEqual(merged.first?.averagePrice, 175)
+        XCTAssertEqual(merged.first?.value, 12000)          // 40 × 300
+    }
+
     // Realizovaný zisk a dividendy se sčítají i po letech (Portfolia ukazují letošní rok).
     func testProfitAndDividendsByYear() {
         let summary = calculate([
