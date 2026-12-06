@@ -347,11 +347,11 @@ struct OverviewView: View {
     private func loadIntraday(force: Bool) async {
         let assetIds = heldAssetIds
         guard !assetIds.isEmpty else { return }
-        intraday = marketData.cachedIntraday(for: assetIds, isHeld: true)
+        intraday = marketData.cachedIntraday(for: assetIds, isTracked: true)
         runningIntradayLoads += 1
         defer { runningIntradayLoads -= 1 }
         do {
-            intraday = try await marketData.loadIntraday(for: assetIds, isHeld: true, force: force)
+            intraday = try await marketData.loadIntraday(for: assetIds, isTracked: true, force: force)
             intradayError = nil
         } catch where error.isCancellation || Task.isCancelled {
             // Zrušené načítání (jiné období, odchod z obrazovky) není chyba.
@@ -445,6 +445,8 @@ private struct QuickActionButton: View {
         .environment(TransactionService(transactions: SampleData.transactions, assets: SampleData.assets))
         .environment(MarketDataService(prices: SampleData.prices, rates: SampleData.rates,
                                        history: SampleData.priceHistory, intraday: SampleData.intraday))
+        .environment(WatchlistService(watchlists: SampleData.watchlists, items: SampleData.watchlistItems,
+                                      assets: SampleData.assets))
         .environment(\.locale, Locale(identifier: "cs_CZ"))
 }
 
@@ -453,5 +455,7 @@ private struct QuickActionButton: View {
         .environment(PortfolioService(portfolios: SampleData.portfolios, brokers: SampleData.brokers))
         .environment(TransactionService(transactions: [], assets: []))
         .environment(MarketDataService(prices: [], rates: []))
+        .environment(WatchlistService(watchlists: SampleData.watchlists, items: SampleData.watchlistItems,
+                                      assets: SampleData.assets))
         .preferredColorScheme(.dark)
 }

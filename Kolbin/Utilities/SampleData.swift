@@ -121,6 +121,21 @@ enum SampleData {
         ExchangeRate(currency: "EUR", rateDate: tradeDate("2026-11-27"), rate: Decimal(24350) / 1000),
     ]
 
+    // Seznamy sledovaných (obrazovka Sledované). Apple je ve dvou seznamech, v tabulce
+    // asset je ale pořád jednou. V seznamech jsou jen aktiva s ukázkovou cenou, aby se
+    // náhled neptal serveru.
+    static let watchlists: [Watchlist] = [
+        Watchlist(id: 1, userId: userId, name: "Technologie", sortOrder: 0, createdAt: date(2026, 11, 30)),
+        Watchlist(id: 2, userId: userId, name: "Dlouhodobě", sortOrder: 0, createdAt: date(2026, 12, 1)),
+    ]
+
+    static let watchlistItems: [WatchlistItem] = [
+        WatchlistItem(watchlistId: 1, assetId: 1, sortOrder: 0, addedAt: date(2026, 11, 30)),
+        WatchlistItem(watchlistId: 1, assetId: 14, sortOrder: 0, addedAt: date(2026, 12, 2)),
+        WatchlistItem(watchlistId: 2, assetId: 10, sortOrder: 0, addedAt: date(2026, 12, 1)),
+        WatchlistItem(watchlistId: 2, assetId: 1, sortOrder: 0, addedAt: date(2026, 12, 3)),
+    ]
+
     // Den obchodu z textu, stejně jako přichází z databáze.
     private static func tradeDate(_ text: String) -> Date {
         DateOnly.date(from: text) ?? Date()

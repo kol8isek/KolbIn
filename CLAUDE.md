@@ -210,7 +210,7 @@ Každý krok končí aplikací, která jde spustit.
 
 **5. Sledování (funkce 9, 10)**
 
-- [ ] 5.1 Sledované: watchlisty, přepínač „Seznamy | Upozornění“.
+- [x] 5.1 (6. 12. 2026) Sledované: watchlisty, přepínač „Seznamy | Upozornění“.
 - [ ] 5.2 Nové upozornění a Cenová upozornění; lokální notifikace a kontrola cen na pozadí (BGAppRefreshTask). Splněné upozornění se neopakuje.
 
 **6. Novinky (funkce 11)**

@@ -1,4 +1,3 @@
-import Charts
 import SwiftUI
 
 // Karta účtu v sekci Moje účty na Přehledu podle Figmy: logo a název účtu, hodnota,
@@ -42,7 +41,9 @@ struct AccountValueCard: View {
                     .minimumScaleFactor(0.7)
             }
 
-            sparkline
+            // Malý graf hodnoty účtu. Týdny před prvním nákupem, kdy byla hodnota nula,
+            // se vynechají, jinak by čára začínala skokem od nuly.
+            Sparkline(points: Array(points.drop { $0.value == 0 }))
                 .frame(height: 32)
 
             if isWaiting {
@@ -68,29 +69,6 @@ struct AccountValueCard: View {
         .frame(width: width)
         // VoiceOver přečte kartu jako jeden celek: název, hodnotu a zisk.
         .accessibilityElement(children: .combine)
-    }
-
-    // Malý graf hodnoty účtu (Swift Charts). Týdny před prvním nákupem, kdy byla hodnota
-    // nula, se vynechají, jinak by čára začínala skokem od nuly.
-    @ViewBuilder private var sparkline: some View {
-        let shown = Array(points.drop { $0.value == 0 })
-        if shown.count >= 2, let first = shown.first?.value, let last = shown.last?.value {
-            let color = last >= first ? Color(.statusPositive) : Color(.statusNegative)
-            Chart(shown, id: \.date) { point in
-                // Graf potřebuje Double; jde jen o výšku čáry, s penězi se tu nepočítá.
-                LineMark(x: .value("Den", point.date),
-                         y: .value("Hodnota", NSDecimalNumber(decimal: point.value).doubleValue))
-                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                    .foregroundStyle(color)
-            }
-            .chartXAxis(.hidden)
-            .chartYAxis(.hidden)
-            // Osa Y od nejnižší hodnoty, ne od nuly – jinak by čára byla skoro rovná.
-            .chartYScale(domain: .automatic(includesZero: false))
-            .accessibilityHidden(true)
-        } else {
-            Color.clear
-        }
     }
 }
 

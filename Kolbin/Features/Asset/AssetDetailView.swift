@@ -1,20 +1,22 @@
 import SwiftUI
 
 // Detail aktiva podle Figmy: cena v korunách se změnou za poslední obchodní den, graf
-// ceny za zvolené období, pozice uživatele ve všech účtech, tlačítka Transakce
-// a Upozornění, místo pro novinky a karta Informace.
+// ceny za zvolené období, pozice uživatele ve všech účtech, tlačítka Transakce,
+// Upozornění a Sledovat, místo pro novinky a karta Informace.
 //
 // Cena i graf jsou v korunách: cena každého dne × kurz ČNB z toho dne. Data se berou
 // nejdřív z telefonu a co chybí, doplní server (MarketDataService.loadAssetPrices).
 // Graf 1D ukazuje ceny během posledního obchodního dne po 15 minutách (loadIntraday).
-// Upozornění přibude v kroku 5.2 (zatím je tlačítko šedé), hvězdička Sledovat v kroku
-// 5.1 a novinky v kroku 6.1.
+// Hvězdička nahoře i tlačítko Sledovat otevřou nabídku seznamů sledovaných: klepnutím
+// na seznam se aktivum do něj přidá, nebo z něj odebere. Upozornění přibude v kroku 5.2
+// (zatím je tlačítko šedé) a novinky v kroku 6.1.
 struct AssetDetailView: View {
     let asset: Asset
 
     @Environment(PortfolioService.self) private var portfolioService
     @Environment(TransactionService.self) private var transactionService
     @Environment(MarketDataService.self) private var marketData
+    @Environment(WatchlistService.self) private var watchlistService
     @Environment(\.locale) private var locale
     // Velikost textu nastavená v telefonu (Dynamic Type).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -30,6 +32,10 @@ struct AssetDetailView: View {
     @State private var runningLoads = 0
     @State private var loadError: String?
     @State private var isAddingTransaction = false
+    // Je otevřený formulář nového seznamu sledovaných (položka Nový seznam… v nabídce)?
+    @State private var isCreatingWatchlist = false
+    // Chyba při přidání do seznamu nebo odebrání ze seznamu (česká hláška).
+    @State private var watchlistError: String?
 
     var body: some View {
         ScrollView {
@@ -78,20 +84,50 @@ struct AssetDetailView: View {
         }
         .background(Color(.bgCanvas))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // Hvězdička vpravo nahoře jako ve Figmě. Vyplněná, když je aktivum aspoň
+            // v jednom seznamu.
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    watchlistMenuItems
+                } label: {
+                    Label(isWatched ? "Sledováno" : "Sledovat", systemImage: isWatched ? "star.fill" : "star")
+                }
+            }
+        }
         // Stažením dolů se zeptá serveru znovu, i když jsou data čerstvá.
         .refreshable {
             await load(force: true)
         }
-        // Načte se při otevření, při změně období a po změně transakcí (nová transakce
-        // změní pozice a aktivum se může stát drženým).
-        .task(id: LoadKey(period: period, transactions: transactionService.transactions)) {
+        // Načte se při otevření, při změně období, po změně transakcí (nová transakce
+        // změní pozice a aktivum se může stát drženým) a po přidání do seznamu
+        // sledovaných nebo odebrání z posledního seznamu.
+        .task(id: LoadKey(period: period, transactions: transactionService.transactions, isWatched: isWatched)) {
             await load(force: false)
+        }
+        // Seznamy se načítají po přihlášení. Když se to tehdy nepovedlo (bez internetu),
+        // zkusí se to znovu – nabídka hvězdičky je potřebuje.
+        .task {
+            if !watchlistService.hasLoaded {
+                await watchlistService.load()
+            }
         }
         .onChange(of: period) {
             selectedDate = nil
         }
         .sheet(isPresented: $isAddingTransaction) {
             TransactionFormView(transaction: nil, asset: asset, portfolioId: preselectedPortfolioId)
+        }
+        // Nový seznam z nabídky: aktivum se do něj po založení rovnou přidá.
+        .sheet(isPresented: $isCreatingWatchlist) {
+            WatchlistFormView(watchlist: nil) { created in
+                addToWatchlist(created)
+            }
+        }
+        .alert("Seznam se nepodařilo změnit", isPresented: isShowingWatchlistError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(watchlistError ?? "")
         }
     }
 
@@ -100,24 +136,42 @@ struct AssetDetailView: View {
     private struct LoadKey: Equatable {
         let period: ChartPeriod
         let transactions: [Transaction]
+        let isWatched: Bool
     }
 
     private var isLoading: Bool {
         runningLoads > 0
     }
 
-    // Drží uživatel aktivum (má s ním transakce)? Pak se data ukládají do telefonu.
+    // Drží uživatel aktivum (má s ním transakce)?
     private var isHeld: Bool {
         transactionService.transactions.contains { $0.assetId == asset.id }
+    }
+
+    // Je aktivum aspoň v jednom seznamu sledovaných?
+    private var isWatched: Bool {
+        watchlistService.isWatched(asset.id)
     }
 
     private func load(force: Bool) async {
         let from = AssetChart.startDate(for: period, today: DateOnly.today)
         let isHeld = isHeld
+        // Data aktiv, která uživatel drží nebo sleduje, se ukládají do telefonu, ostatních
+        // jen do paměti.
+        let isTracked = isHeld || isWatched
         // Nejdřív to, co má telefon – obrazovka se ukáže hned, bez čekání na síť.
-        prices = marketData.cachedAssetPrices(for: asset, from: from, isHeld: isHeld)
+        // Výjimka: aktivum, které uživatel právě přidal do seznamu, telefon ještě nemá
+        // (bylo jen v paměti). Pak zůstanou dosavadní ceny, dokud je server nedoplní,
+        // aby cena a graf na chvíli nezmizely. Totéž po odebrání z posledního seznamu.
+        let cachedPrices = marketData.cachedAssetPrices(for: asset, from: from, isTracked: isTracked)
+        if cachedPrices.latest != nil || prices.latest == nil {
+            prices = cachedPrices
+        }
         if period == .day {
-            intraday = marketData.cachedIntraday(for: [asset.id], isHeld: isHeld)[asset.id] ?? []
+            let cachedDay = marketData.cachedIntraday(for: [asset.id], isTracked: isTracked)[asset.id] ?? []
+            if !cachedDay.isEmpty || intraday.isEmpty {
+                intraday = cachedDay
+            }
         }
         runningLoads += 1
         defer { runningLoads -= 1 }
@@ -130,11 +184,11 @@ struct AssetDetailView: View {
         }
         do {
             // U drženého aktiva cenu při obnovení už stáhl load výše, proto force jen u ostatních.
-            prices = try await marketData.loadAssetPrices(for: asset, from: from, isHeld: isHeld,
+            prices = try await marketData.loadAssetPrices(for: asset, from: from, isTracked: isTracked,
                                                           force: force && !isHeld)
             // Graf 1D: ceny během dne. Do 15 minut od poslední kontroly se server neptá.
             if period == .day {
-                intraday = try await marketData.loadIntraday(for: [asset.id], isHeld: isHeld,
+                intraday = try await marketData.loadIntraday(for: [asset.id], isTracked: isTracked,
                                                              force: force)[asset.id] ?? []
             }
             loadError = nil
@@ -444,28 +498,80 @@ struct AssetDetailView: View {
 
     // MARK: - Tlačítka
 
-    // Při největším písmu jsou tlačítka pod sebou, aby se slova nelámala.
+    // Tři menší tlačítka vedle sebe jako ve Figmě. Když se vedle sebe nevejdou (velké
+    // písmo, úzký telefon), jsou pod sebou, aby se popisky nezkracovaly. ViewThatFits
+    // vybere první z rozložení, které se vejde na šířku.
     private var actionButtons: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: 12))
-            : AnyLayout(HStackLayout(spacing: 12))
-        return layout {
-            Button {
-                isAddingTransaction = true
-            } label: {
-                Label("Transakce", systemImage: "plus")
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                actionButtonItems
             }
-            .buttonStyle(AppButtonStyle(.secondary))
-
-            // Cenová upozornění přibudou v kroku 5.2, do té doby je tlačítko šedé.
-            Button {
-            } label: {
-                Label("Upozornění", systemImage: "bell")
+            VStack(spacing: 8) {
+                actionButtonItems
             }
-            .buttonStyle(AppButtonStyle(.secondary))
-            .disabled(true)
-            .accessibilityHint("Cenová upozornění připravujeme.")
         }
+        // Styl platí pro všechna tři tlačítka uvnitř.
+        .buttonStyle(AppButtonStyle(.secondary, isCompact: true))
+    }
+
+    // Tlačítka Transakce, Upozornění a Sledovat (pro obě rozložení stejná).
+    @ViewBuilder private var actionButtonItems: some View {
+        Button {
+            isAddingTransaction = true
+        } label: {
+            Label("Transakce", systemImage: "plus")
+        }
+
+        // Cenová upozornění přibudou v kroku 5.2, do té doby je tlačítko šedé.
+        Button {
+        } label: {
+            Label("Upozornění", systemImage: "bell")
+        }
+        .disabled(true)
+        .accessibilityHint("Cenová upozornění připravujeme.")
+
+        // Stejná nabídka seznamů jako hvězdička nahoře. menuStyle(.button): nabídka
+        // vypadá jako tlačítko a přebírá jeho styl (AppButtonStyle v actionButtons).
+        Menu {
+            watchlistMenuItems
+        } label: {
+            Label(isWatched ? "Sledováno" : "Sledovat", systemImage: isWatched ? "star.fill" : "star")
+        }
+        .menuStyle(.button)
+    }
+
+    // MARK: - Seznamy sledovaných
+
+    // Položky nabídky hvězdičky a tlačítka Sledovat.
+    private var watchlistMenuItems: some View {
+        WatchlistMenuItems(asset: asset) {
+            isCreatingWatchlist = true
+        } showError: { message in
+            watchlistError = message
+        }
+    }
+
+    // Přidá aktivum do nově založeného seznamu. Když se to nepovede, seznam už existuje
+    // a aktivum do něj jde přidat znovu z nabídky.
+    private func addToWatchlist(_ watchlist: Watchlist) {
+        Task {
+            do {
+                try await watchlistService.add(asset, to: watchlist)
+            } catch {
+                watchlistError = error.localizedDescription
+            }
+        }
+    }
+
+    private var isShowingWatchlistError: Binding<Bool> {
+        Binding(
+            get: { watchlistError != nil },
+            set: { isShowing in
+                if !isShowing {
+                    watchlistError = nil
+                }
+            }
+        )
     }
 
     // MARK: - Novinky a informace
@@ -542,6 +648,8 @@ private struct InformationRow: View {
     .environment(TransactionService(transactions: SampleData.transactions + [secondBuy], assets: SampleData.assets))
     .environment(MarketDataService(prices: SampleData.prices, rates: SampleData.rates,
                                    history: SampleData.priceHistory, intraday: SampleData.intraday))
+    .environment(WatchlistService(watchlists: SampleData.watchlists, items: SampleData.watchlistItems,
+                                  assets: SampleData.assets))
     .environment(\.locale, Locale(identifier: "cs_CZ"))
 }
 
@@ -553,6 +661,8 @@ private struct InformationRow: View {
     .environment(TransactionService(transactions: SampleData.transactions, assets: SampleData.assets))
     .environment(MarketDataService(prices: SampleData.prices, rates: SampleData.rates,
                                    history: SampleData.priceHistory, intraday: SampleData.intraday))
+    .environment(WatchlistService(watchlists: SampleData.watchlists, items: SampleData.watchlistItems,
+                                  assets: SampleData.assets))
     .environment(\.locale, Locale(identifier: "cs_CZ"))
     .preferredColorScheme(.dark)
 }

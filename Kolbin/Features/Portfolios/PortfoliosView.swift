@@ -360,6 +360,8 @@ struct PortfoliosView: View {
         .environment(PortfolioService(portfolios: SampleData.portfolios, brokers: SampleData.brokers))
         .environment(TransactionService(transactions: SampleData.transactions, assets: SampleData.assets))
         .environment(MarketDataService(prices: SampleData.prices, rates: SampleData.rates))
+        .environment(WatchlistService(watchlists: SampleData.watchlists, items: SampleData.watchlistItems,
+                                      assets: SampleData.assets))
         .environment(\.locale, Locale(identifier: "cs_CZ"))
 }
 
@@ -368,5 +370,7 @@ struct PortfoliosView: View {
         .environment(PortfolioService(portfolios: [], brokers: SampleData.brokers))
         .environment(TransactionService(transactions: [], assets: []))
         .environment(MarketDataService(prices: [], rates: []))
+        .environment(WatchlistService(watchlists: SampleData.watchlists, items: SampleData.watchlistItems,
+                                      assets: SampleData.assets))
         .preferredColorScheme(.dark)
 }

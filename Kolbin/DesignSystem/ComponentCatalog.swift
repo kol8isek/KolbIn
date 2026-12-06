@@ -8,6 +8,7 @@ struct ComponentCatalog: View {
     @State private var selectedChip = "Vše"
     @State private var period: ChartPeriod = .month
     @State private var brandPeriod: ChartPeriod = .year
+    @State private var watchlistSection: WatchlistSection = .lists
     @State private var email = "jan.novak@email.cz"
     @State private var password = "heslo1234"
     @State private var quantity = "12"
@@ -138,6 +139,20 @@ struct ComponentCatalog: View {
                 .buttonStyle(AppButtonStyle(.primary))
                 .disabled(true)
 
+            // Menší tlačítka vedle sebe (Detail aktiva).
+            HStack(spacing: 8) {
+                Button {} label: {
+                    Label("Transakce", systemImage: "plus")
+                }
+                Button {} label: {
+                    Label("Upozornění", systemImage: "bell")
+                }
+                Button {} label: {
+                    Label("Sledovat", systemImage: "star")
+                }
+            }
+            .buttonStyle(AppButtonStyle(.secondary, isCompact: true))
+
             // Bílé tlačítko a období na ploše značky.
             VStack(spacing: 16) {
                 PeriodPicker(selection: $brandPeriod, surface: .brand)
@@ -172,6 +187,8 @@ struct ComponentCatalog: View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: "Období")
             PeriodPicker(selection: $period)
+            // Stejný přepínač s jinými možnostmi (záložka Sledované).
+            SegmentedPicker(selection: $watchlistSection)
         }
     }
 
@@ -210,6 +227,12 @@ struct ComponentCatalog: View {
                 AssetRow(ticker: "BTC", name: "Bitcoin", detail: "0,042 BTC · Coinbase",
                          value: pricesChanged ? 107_830 : 105_960, currencyCode: "CZK",
                          change: Decimal(string: pricesChanged ? "0.018" : "0"))
+                RowDivider(leading: 72)
+                // Řádek seznamu sledovaných s malým grafem ceny.
+                AssetRow(ticker: "AAPL", name: "Apple Inc.", detail: "AAPL · US",
+                         value: 5_512, currencyCode: "CZK", change: Decimal(string: "0.012"),
+                         chartPoints: SampleData.priceHistory.filter { $0.assetId == 1 }
+                             .map { ValuePoint(date: $0.priceDate, value: $0.closePrice) })
             }
             // Změna uvnitř withAnimation – čísla se protočí na nové hodnoty.
             Button("Změnit ceny") {

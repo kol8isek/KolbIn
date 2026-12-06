@@ -9,6 +9,7 @@ struct MainTabView: View {
     @State private var portfolioService = PortfolioService()
     @State private var transactionService = TransactionService()
     @State private var marketDataService = MarketDataService()
+    @State private var watchlistService = WatchlistService()
 
     // Vybraná záložka. Přehled ji mění odkazem „Vše“ u Moje účty (přepne na Portfolia).
     @State private var selectedTab = Tab.overview
@@ -39,6 +40,17 @@ struct MainTabView: View {
         .environment(portfolioService)
         .environment(transactionService)
         .environment(marketDataService)
+        .environment(watchlistService)
+        // Seznamy sledovaných se načtou hned po přihlášení: hvězdička v Detailu aktiva
+        // musí vědět, co uživatel sleduje, a telefon ukládá i data sledovaných aktiv.
+        .task {
+            await watchlistService.load()
+        }
+        // Úklid cen v telefonu nesmí smazat ceny sledovaných aktiv. initial: true –
+        // poprvé hned při zobrazení, pak po každé změně seznamů.
+        .onChange(of: watchlistService.watchedAssetIds, initial: true) { _, assetIds in
+            marketDataService.watchedAssetIds = assetIds
+        }
     }
 }
 

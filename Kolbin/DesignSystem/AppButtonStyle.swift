@@ -8,6 +8,9 @@ import SwiftUI
 //         .buttonStyle(AppButtonStyle(.primary))
 //
 // S ikonou: Button { … } label: { Label("Transakce", systemImage: "plus") }
+//
+// Menší varianta (isCompact) je pro několik tlačítek vedle sebe, jako Transakce,
+// Upozornění a Sledovat v Detailu aktiva: výška 44 bodů a menší písmo.
 struct AppButtonStyle: ButtonStyle {
     // Varianty z vlastnosti „Typ“ ve Figmě.
     enum Kind {
@@ -19,9 +22,11 @@ struct AppButtonStyle: ButtonStyle {
     }
 
     let kind: Kind
+    let isCompact: Bool
 
-    init(_ kind: Kind) {
+    init(_ kind: Kind, isCompact: Bool = false) {
         self.kind = kind
+        self.isCompact = isCompact
     }
 
     // Zda je tlačítko povolené. Zakázané tlačítko (.disabled(true)) se zašedí.
@@ -31,14 +36,16 @@ struct AppButtonStyle: ButtonStyle {
     // (nebo Label s ikonou), configuration.isPressed říká, zda ho uživatel drží.
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .textStyle(.textBold)
+            .textStyle(isCompact ? .descriptionBold : .textBold)
             // Při velkém písmu se text zalomí do dvou řádků a tlačítko se zvětší,
-            // místo aby se text ořízl.
-            .lineLimit(2)
+            // místo aby se text ořízl. Menší tlačítko je úzké a jeho text je jedno slovo,
+            // které by se zalomilo uprostřed – proto zůstane na řádku a jen se trochu zmenší.
+            .lineLimit(isCompact ? 1 : 2)
+            .minimumScaleFactor(isCompact ? 0.8 : 1)
             .multilineTextAlignment(.center)
             .foregroundStyle(foregroundColor)
-            .padding(.horizontal, 24)
-            .frame(maxWidth: .infinity, minHeight: 54)
+            .padding(.horizontal, isCompact ? 8 : 24)
+            .frame(maxWidth: .infinity, minHeight: isCompact ? 44 : 54)
             .background(backgroundColor, in: Capsule())
             .contentShape(Capsule())
             .pressEffect(isPressed: configuration.isPressed)

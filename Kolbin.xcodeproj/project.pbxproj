@@ -129,6 +129,14 @@
 		0A20000000000000000000AK /* PortfolioCompositionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AK /* PortfolioCompositionView.swift */; };
 		0A20000000000000000000AL /* OverviewCompositionCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AL /* OverviewCompositionCard.swift */; };
 		0A20000000000000000000AM /* PortfolioCompositionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AM /* PortfolioCompositionTests.swift */; };
+		0A20000000000000000000AN /* Watchlist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AN /* Watchlist.swift */; };
+		0A20000000000000000000AO /* WatchlistService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AO /* WatchlistService.swift */; };
+		0A20000000000000000000AP /* WatchlistEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AP /* WatchlistEntry.swift */; };
+		0A20000000000000000000AQ /* SegmentedPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AQ /* SegmentedPicker.swift */; };
+		0A20000000000000000000AR /* Sparkline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AR /* Sparkline.swift */; };
+		0A20000000000000000000AS /* WatchlistMenuItems.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AS /* WatchlistMenuItems.swift */; };
+		0A20000000000000000000AT /* WatchlistFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AT /* WatchlistFormView.swift */; };
+		0A20000000000000000000AU /* WatchlistTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AU /* WatchlistTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -266,6 +274,14 @@
 		0A10000000000000000000AK /* PortfolioCompositionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioCompositionView.swift; sourceTree = "<group>"; };
 		0A10000000000000000000AL /* OverviewCompositionCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewCompositionCard.swift; sourceTree = "<group>"; };
 		0A10000000000000000000AM /* PortfolioCompositionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioCompositionTests.swift; sourceTree = "<group>"; };
+		0A10000000000000000000AN /* Watchlist.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Watchlist.swift; sourceTree = "<group>"; };
+		0A10000000000000000000AO /* WatchlistService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchlistService.swift; sourceTree = "<group>"; };
+		0A10000000000000000000AP /* WatchlistEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchlistEntry.swift; sourceTree = "<group>"; };
+		0A10000000000000000000AQ /* SegmentedPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SegmentedPicker.swift; sourceTree = "<group>"; };
+		0A10000000000000000000AR /* Sparkline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sparkline.swift; sourceTree = "<group>"; };
+		0A10000000000000000000AS /* WatchlistMenuItems.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchlistMenuItems.swift; sourceTree = "<group>"; };
+		0A10000000000000000000AT /* WatchlistFormView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchlistFormView.swift; sourceTree = "<group>"; };
+		0A10000000000000000000AU /* WatchlistTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchlistTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -339,6 +355,7 @@
 				0A10000000000000000000AE /* AssetChartTests.swift */,
 				0A10000000000000000000AH /* IntradayChartTests.swift */,
 				0A10000000000000000000AM /* PortfolioCompositionTests.swift */,
+				0A10000000000000000000AU /* WatchlistTests.swift */,
 			);
 			path = KolbinTests;
 			sourceTree = "<group>";
@@ -391,6 +408,8 @@
 				0A1000000000000000000082 /* PickerField.swift */,
 				0A1000000000000000000091 /* DashedButtonLabel.swift */,
 				0A10000000000000000000A7 /* DiscardChangesDialog.swift */,
+				0A10000000000000000000AQ /* SegmentedPicker.swift */,
+				0A10000000000000000000AR /* Sparkline.swift */,
 			);
 			path = DesignSystem;
 			sourceTree = "<group>";
@@ -404,6 +423,7 @@
 				0A100000000000000000008D /* Transaction.swift */,
 				0A1000000000000000000099 /* MarketData.swift */,
 				0A10000000000000000000A2 /* CachedMarketData.swift */,
+				0A10000000000000000000AN /* Watchlist.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -425,6 +445,8 @@
 				0A10000000000000000000AD /* AssetChart.swift */,
 				0A10000000000000000000AG /* IntradayChart.swift */,
 				0A10000000000000000000AI /* PortfolioComposition.swift */,
+				0A10000000000000000000AO /* WatchlistService.swift */,
+				0A10000000000000000000AP /* WatchlistEntry.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -533,6 +555,8 @@
 			isa = PBXGroup;
 			children = (
 				0A1000000000000000000057 /* WatchlistView.swift */,
+				0A10000000000000000000AS /* WatchlistMenuItems.swift */,
+				0A10000000000000000000AT /* WatchlistFormView.swift */,
 			);
 			path = Watchlist;
 			sourceTree = "<group>";
@@ -763,6 +787,13 @@
 				0A20000000000000000000AJ /* CompositionDonut.swift in Sources */,
 				0A20000000000000000000AK /* PortfolioCompositionView.swift in Sources */,
 				0A20000000000000000000AL /* OverviewCompositionCard.swift in Sources */,
+				0A20000000000000000000AN /* Watchlist.swift in Sources */,
+				0A20000000000000000000AO /* WatchlistService.swift in Sources */,
+				0A20000000000000000000AP /* WatchlistEntry.swift in Sources */,
+				0A20000000000000000000AQ /* SegmentedPicker.swift in Sources */,
+				0A20000000000000000000AR /* Sparkline.swift in Sources */,
+				0A20000000000000000000AS /* WatchlistMenuItems.swift in Sources */,
+				0A20000000000000000000AT /* WatchlistFormView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -785,6 +816,7 @@
 				0A20000000000000000000AE /* AssetChartTests.swift in Sources */,
 				0A20000000000000000000AH /* IntradayChartTests.swift in Sources */,
 				0A20000000000000000000AM /* PortfolioCompositionTests.swift in Sources */,
+				0A20000000000000000000AU /* WatchlistTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

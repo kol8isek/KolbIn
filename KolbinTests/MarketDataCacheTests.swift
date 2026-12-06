@@ -237,8 +237,8 @@ final class MarketDataCacheTests: XCTestCase {
                           currency: "CZK", exchange: "PR", figi: nil, createdAt: Date())
         let monthAgo = DateOnly.calendar.date(byAdding: .day, value: -30, to: today) ?? today
 
-        let first = try await service.loadAssetPrices(for: asset, from: monthAgo, isHeld: false)
-        let second = try await service.loadAssetPrices(for: asset, from: monthAgo, isHeld: false)
+        let first = try await service.loadAssetPrices(for: asset, from: monthAgo, isTracked: false)
+        let second = try await service.loadAssetPrices(for: asset, from: monthAgo, isTracked: false)
 
         XCTAssertEqual(first.latest?.priceDate, today)
         XCTAssertEqual(first.history.count, 31)
@@ -248,9 +248,63 @@ final class MarketDataCacheTests: XCTestCase {
         XCTAssertTrue(phone.latestPrices(for: [9]).isEmpty)
 
         // Uživatel aktivum koupil: data se stáhnou do telefonu.
-        _ = try await service.loadAssetPrices(for: asset, from: monthAgo, isHeld: true)
+        _ = try await service.loadAssetPrices(for: asset, from: monthAgo, isTracked: true)
         XCTAssertEqual(phone.latestPrices(for: [9])[9]?.price.priceDate, today)
         XCTAssertEqual(phone.history(for: [9], from: monthAgo)[9]?.count, 31)
+    }
+
+    // MARK: - Sledovaná aktiva
+
+    // Ceny všech sledovaných aktiv přijdou najednou: jeden dotaz na poslední ceny a jeden
+    // na historii za měsíc. Do 15 minut se znovu nic nestahuje a data jsou v telefonu.
+    func testWatchlistPricesAreLoadedTogetherAndOnce() async throws {
+        let today = DateOnly.today
+        let rows = [9, 11].flatMap { assetId in
+            (0...60).map { daysAgo in
+                PricePoint(assetId: assetId,
+                           priceDate: DateOnly.calendar.date(byAdding: .day, value: -daysAgo, to: today) ?? today,
+                           closePrice: Decimal(100 + daysAgo))
+            }
+        }
+        let provider = HistoryPriceProvider(rows: rows)
+        let phone = MarketDataCache(inMemory: true)
+        let service = MarketDataService(priceProvider: provider, cache: phone)
+        // Aktiva v korunách, aby nebyly potřeba kurzy ze serveru.
+        let assets = [9, 11].map { id in
+            Asset(id: id, isin: nil, symbol: "A\(id)", name: "Aktivum \(id)", assetType: .stock, currency: "CZK",
+                  exchange: "PR", figi: nil, createdAt: Date())
+        }
+        let monthStart = MarketDataService.watchlistStart(today: today)
+
+        let first = try await service.loadWatchlistPrices(for: assets)
+        let second = try await service.loadWatchlistPrices(for: assets)
+
+        XCTAssertEqual(provider.recentCallCount, 1)
+        XCTAssertEqual(provider.historyStarts, [monthStart])
+        XCTAssertEqual(first.latest[9]?.priceDate, today)
+        XCTAssertEqual(first.latest[11]?.priceDate, today)
+        XCTAssertEqual(second.history[11]?.count, rows.filter { $0.assetId == 11 && $0.priceDate >= monthStart }.count)
+        XCTAssertEqual(phone.latestPrices(for: [9, 11]).count, 2)
+    }
+
+    // Úklid cen v telefonu nesmaže sledovaná aktiva. Dokud se seznamy nenačetly (nil),
+    // nemaže nic, aby omylem nesmazal aktiva, která uživatel sleduje.
+    func testCleanupKeepsWatchedAssets() async {
+        let phone = MarketDataCache(inMemory: true)
+        let service = MarketDataService(priceProvider: EmptyPriceProvider(), cache: phone)
+        phone.savePrices([1, 5, 6].map { PricePoint(assetId: $0, priceDate: day("2026-12-04"), closePrice: 100) },
+                         checkedAt: Date())
+        // Uživatel drží aktivum 1 (nákup v korunách, aby nebyly potřeba kurzy).
+        let buy = Transaction(id: 1, portfolioId: 1, assetId: 1, type: .buy, quantity: 1, pricePerUnit: 100,
+                              fee: 0, currency: "CZK", tradeDate: day("2026-11-27"), externalId: nil,
+                              source: .manual, importedAt: nil, note: nil, createdAt: Date())
+
+        await service.load(for: [buy], assets: [:])
+        XCTAssertEqual(Set(phone.latestPrices(for: [1, 5, 6]).keys), [1, 5, 6])
+
+        service.watchedAssetIds = [5]
+        await service.load(for: [buy], assets: [:])
+        XCTAssertEqual(Set(phone.latestPrices(for: [1, 5, 6]).keys), [1, 5])
     }
 
     // MARK: - Ceny během dne (graf 1D)
@@ -282,7 +336,7 @@ final class MarketDataCacheTests: XCTestCase {
         let phone = MarketDataCache(inMemory: true)
         let service = MarketDataService(priceProvider: provider, cache: phone)
 
-        let first = try await service.loadIntraday(for: [1, 2], isHeld: true)
+        let first = try await service.loadIntraday(for: [1, 2], isTracked: true)
         XCTAssertEqual(first[1]?.count, 1)
         XCTAssertEqual(first[2]?.count, 2)
         XCTAssertEqual(provider.tableCallCount, 1)
@@ -290,11 +344,11 @@ final class MarketDataCacheTests: XCTestCase {
         XCTAssertEqual(phone.intradayPrices(for: [1, 2])[2]?.count, 2)
 
         // Podruhé do 15 minut: jen z telefonu.
-        _ = try await service.loadIntraday(for: [1, 2], isHeld: true)
+        _ = try await service.loadIntraday(for: [1, 2], isTracked: true)
         XCTAssertEqual(provider.tableCallCount, 1)
 
         // Stažení dolů: tabulka znovu, funkce ne (obě aktiva už ceny mají a dnes se o ně žádalo).
-        _ = try await service.loadIntraday(for: [1, 2], isHeld: true, force: true)
+        _ = try await service.loadIntraday(for: [1, 2], isTracked: true, force: true)
         XCTAssertEqual(provider.tableCallCount, 2)
         XCTAssertEqual(provider.requestedIds.count, 1)
     }

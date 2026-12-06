@@ -7,6 +7,7 @@ import SwiftUI
 //              value: 65784, currencyCode: "CZK", change: …)
 //
 // Částky se formátují podle nastavení telefonu, v češtině tedy „65 784 Kč“.
+// Řádek seznamu sledovaných má navíc malý graf ceny za poslední měsíc (chartPoints).
 struct AssetRow: View {
     let ticker: String          // zkratka v kolečku, např. „AAPL“
     let name: String            // např. „Apple“
@@ -14,6 +15,8 @@ struct AssetRow: View {
     let value: Decimal?         // hodnota pozice nebo cena; nil = cena zatím není („Bez ceny“)
     let currencyCode: String    // měna hodnoty, např. „CZK“
     var change: Decimal? = nil  // změna jako podíl: 0,024 znamená 2,4 %
+    var valueDecimals = 0       // desetinná místa hodnoty; levná aktiva mají cenu s haléři
+    var chartPoints: [ValuePoint]? = nil  // malý graf mezi názvem a hodnotou; nil = bez grafu
 
     // Velikost textu nastavená v telefonu (Dynamic Type).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -41,30 +44,48 @@ struct AssetRow: View {
                 .lineLimit(isLargeText ? nil : 1)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                VStack(alignment: isLargeText ? .leading : .trailing, spacing: 2) {
-                    if let value {
-                        // Celé částky bez haléřů, jako ve Figmě.
-                        Text(value, format: .currency(code: currencyCode).precision(.fractionLength(0)))
-                            .textStyle(.textBold)
-                            .monospacedDigit()
-                            .foregroundStyle(Color(.textPrimary))
-                            .numberTransition(value: value)
-                    } else {
-                        Text("Bez ceny")
-                            .textStyle(.descriptionRegular)
-                            .foregroundStyle(Color(.textTertiary))
-                    }
-                    if let change {
-                        ChangeLabel(change: change)
-                    }
+                // Malý graf je jen ozdoba. Při největším písmu by se vedle textu nevešel,
+                // proto se vynechá.
+                if let chartPoints, !isLargeText {
+                    Sparkline(points: chartPoints)
+                        .frame(width: 56, height: 26)
+                    // Sloupec s cenou má u řádků s grafem stejnou šířku (84 bodů jako ve Figmě),
+                    // aby byly grafy všech řádků pod sebou. Delší cena („2 231 080 Kč“) má
+                    // přednost (layoutPriority) – zkrátí se raději název než cena.
+                    valueColumn(isLargeText: isLargeText)
+                        .frame(minWidth: 84, alignment: .trailing)
+                        .layoutPriority(1)
+                } else {
+                    valueColumn(isLargeText: isLargeText)
                 }
-                .lineLimit(1)
             }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         // Celý řádek reaguje na klepnutí, i mezera uprostřed.
         .contentShape(Rectangle())
+    }
+
+    // Hodnota (nebo „Bez ceny“) a pod ní změna.
+    private func valueColumn(isLargeText: Bool) -> some View {
+        VStack(alignment: isLargeText ? .leading : .trailing, spacing: 2) {
+            if let value {
+                // Celé částky bez haléřů jako ve Figmě, jen levná aktiva s haléři (valueDecimals).
+                Text(value, format: .currency(code: currencyCode).precision(.fractionLength(valueDecimals)))
+                    .textStyle(.textBold)
+                    .monospacedDigit()
+                    .foregroundStyle(Color(.textPrimary))
+                    .numberTransition(value: value)
+            } else {
+                Text("Bez ceny")
+                    .textStyle(.descriptionRegular)
+                    .foregroundStyle(Color(.textTertiary))
+            }
+            if let change {
+                ChangeLabel(change: change)
+            }
+        }
+        .lineLimit(1)
     }
 }
 
