@@ -119,6 +119,9 @@
 		0A20000000000000000000AA /* ValueDotChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AA /* ValueDotChart.swift */; };
 		0A20000000000000000000AB /* OverviewHeroCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AB /* OverviewHeroCard.swift */; };
 		0A20000000000000000000AC /* AccountValueCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AC /* AccountValueCard.swift */; };
+		0A20000000000000000000AD /* AssetChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AD /* AssetChart.swift */; };
+		0A20000000000000000000AE /* AssetChartTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AE /* AssetChartTests.swift */; };
+		0A20000000000000000000AF /* AssetPriceChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AF /* AssetPriceChart.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -246,6 +249,9 @@
 		0A10000000000000000000AA /* ValueDotChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ValueDotChart.swift; sourceTree = "<group>"; };
 		0A10000000000000000000AB /* OverviewHeroCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewHeroCard.swift; sourceTree = "<group>"; };
 		0A10000000000000000000AC /* AccountValueCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountValueCard.swift; sourceTree = "<group>"; };
+		0A10000000000000000000AD /* AssetChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetChart.swift; sourceTree = "<group>"; };
+		0A10000000000000000000AE /* AssetChartTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetChartTests.swift; sourceTree = "<group>"; };
+		0A10000000000000000000AF /* AssetPriceChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetPriceChart.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -316,6 +322,7 @@
 				0A10000000000000000000A1 /* MarketDataTests.swift */,
 				0A10000000000000000000A4 /* MarketDataCacheTests.swift */,
 				0A10000000000000000000A9 /* PortfolioHistoryTests.swift */,
+				0A10000000000000000000AE /* AssetChartTests.swift */,
 			);
 			path = KolbinTests;
 			sourceTree = "<group>";
@@ -399,6 +406,7 @@
 				0A100000000000000000009C /* MarketDataService.swift */,
 				0A10000000000000000000A3 /* MarketDataCache.swift */,
 				0A10000000000000000000A8 /* PortfolioHistory.swift */,
+				0A10000000000000000000AD /* AssetChart.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -495,6 +503,7 @@
 				0A100000000000000000008A /* AssetSearchResultsView.swift */,
 				0A100000000000000000008B /* AssetDetailView.swift */,
 				0A1000000000000000000092 /* AssetPickerView.swift */,
+				0A10000000000000000000AF /* AssetPriceChart.swift */,
 			);
 			path = Asset;
 			sourceTree = "<group>";
@@ -726,6 +735,8 @@
 				0A20000000000000000000AA /* ValueDotChart.swift in Sources */,
 				0A20000000000000000000AB /* OverviewHeroCard.swift in Sources */,
 				0A20000000000000000000AC /* AccountValueCard.swift in Sources */,
+				0A20000000000000000000AD /* AssetChart.swift in Sources */,
+				0A20000000000000000000AF /* AssetPriceChart.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -745,6 +756,7 @@
 				0A20000000000000000000A1 /* MarketDataTests.swift in Sources */,
 				0A20000000000000000000A4 /* MarketDataCacheTests.swift in Sources */,
 				0A20000000000000000000A9 /* PortfolioHistoryTests.swift in Sources */,
+				0A20000000000000000000AE /* AssetChartTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

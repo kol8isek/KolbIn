@@ -226,6 +226,20 @@ enum PositionCalculator {
         }
     }
 
+    // Pozice jednoho aktiva ve více účtech sečtené do jedné (Detail aktiva, Moje pozice):
+    // kusy, pořizovací cena a hodnota se sečtou, takže průměrná cena je vážený průměr
+    // přes všechny účty. Hodnota je nil, když chybí u kterékoli pozice. nil = žádná pozice.
+    static func total(of positions: [Position]) -> Position? {
+        guard let first = positions.first else { return nil }
+        let values = positions.compactMap(\.value)
+        return Position(asset: first.asset,
+                        quantity: positions.reduce(0) { $0 + $1.quantity },
+                        costBasis: positions.reduce(0) { $0 + $1.costBasis },
+                        price: first.price,
+                        value: values.count == positions.count ? values.reduce(0, +) : nil,
+                        hasOversell: positions.contains { $0.hasOversell })
+    }
+
     // Souhrn více účtů dohromady (záložka Portfolia): pozice se dají za sebe (stejné
     // aktivum ve dvou účtech je tu dvakrát) a částky se sečtou.
     static func combined(_ summaries: [PortfolioSummary]) -> PortfolioSummary {

@@ -225,6 +225,38 @@ final class MarketDataCacheTests: XCTestCase {
 
     // Zdroj cen s danými řádky; počítá, kolikrát se aplikace ptala na poslední ceny
     // a od kterého dne chtěla historii.
+    // Detail aktiva: aktivum, které uživatel nedrží, se do telefonu neukládá – jen do paměti,
+    // kde zůstane, dokud aplikace běží (podruhé se nic nestahuje). Když ho uživatel drží,
+    // uloží se do telefonu.
+    func testUnheldAssetIsKeptOnlyInMemory() async throws {
+        let today = DateOnly.today
+        let rows = (0...60).map { daysAgo in
+            PricePoint(assetId: 9, priceDate: DateOnly.calendar.date(byAdding: .day, value: -daysAgo, to: today) ?? today,
+                       closePrice: Decimal(100 + daysAgo))
+        }
+        let provider = HistoryPriceProvider(rows: rows)
+        let phone = MarketDataCache(inMemory: true)
+        let service = MarketDataService(priceProvider: provider, cache: phone)
+        let asset = Asset(id: 9, isin: "CZ0005112300", symbol: "CEZ", name: "ČEZ", assetType: .stock,
+                          currency: "CZK", exchange: "PR", figi: nil, createdAt: Date())
+        let monthAgo = DateOnly.calendar.date(byAdding: .day, value: -30, to: today) ?? today
+
+        let first = try await service.loadAssetPrices(for: asset, from: monthAgo, isHeld: false)
+        let second = try await service.loadAssetPrices(for: asset, from: monthAgo, isHeld: false)
+
+        XCTAssertEqual(first.latest?.priceDate, today)
+        XCTAssertEqual(first.history.count, 31)
+        XCTAssertEqual(second.history.count, 31)
+        XCTAssertEqual(provider.recentCallCount, 1)
+        XCTAssertEqual(provider.historyStarts, [monthAgo])
+        XCTAssertTrue(phone.latestPrices(for: [9]).isEmpty)
+
+        // Uživatel aktivum koupil: data se stáhnou do telefonu.
+        _ = try await service.loadAssetPrices(for: asset, from: monthAgo, isHeld: true)
+        XCTAssertEqual(phone.latestPrices(for: [9])[9]?.price.priceDate, today)
+        XCTAssertEqual(phone.history(for: [9], from: monthAgo)[9]?.count, 31)
+    }
+
     private final class HistoryPriceProvider: PriceProvider {
         let rows: [PricePoint]
         private(set) var recentCallCount = 0

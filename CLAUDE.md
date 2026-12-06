@@ -204,7 +204,7 @@ Každý krok končí aplikací, která jde spustit.
 **4. Přehled a grafy (funkce 5, 8)**
 
 - [x] 4.1 (5. 12. 2026) Přehled: celková hodnota, zisk, graf hodnoty portfolia (měsíc, půl roku, rok, vše).
-- [ ] 4.2 Detail aktiva: graf ceny, pozice, místo pro novinky, tlačítko Upozornění.
+- [x] 4.2 (5. 12. 2026) Detail aktiva: graf ceny, pozice, místo pro novinky, tlačítko Upozornění.
 - [ ] 4.3 Graf 1D aktiva i portfolia (funkce `intraday`, kroky po 15 minutách; u portfolia pro každý okamžik poslední známá cena každého aktiva).
 - [ ] 4.4 Složení portfolia (koláčový graf `SectorMark`).
 

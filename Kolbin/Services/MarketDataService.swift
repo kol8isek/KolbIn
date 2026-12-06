@@ -110,6 +110,10 @@ struct SupabasePriceProvider: PriceProvider {
 // Historie cen (krok 4.1): s každou kontrolou cen přijdou ceny za poslední dva týdny,
 // takže se historie v telefonu sama prodlužuje. Celá historie aktiva od prvního obchodu
 // se stahuje jen jednou (třetí dotaz), stejně jako mezera po delší době bez otevření aplikace.
+//
+// Detail aktiva (krok 4.2) si stejným způsobem doplní historii za zvolené období a kurzy
+// měny aktiva. Aktiva, která uživatel nedrží (otevřená z hledání), se neukládají do telefonu,
+// ale do druhého skladu jen v paměti, který zmizí se zavřením aplikace.
 @MainActor
 @Observable
 final class MarketDataService {
@@ -126,12 +130,23 @@ final class MarketDataService {
 
     private let priceProvider: PriceProvider
     private let cache: MarketDataCache
+    // Sklad jen v paměti pro aktiva, která uživatel nedrží: telefon ukládá jen data
+    // jeho aktiv, ale Detail aktiva z hledání potřebuje ceny a kurzy také.
+    private let memoryCache = MarketDataCache(inMemory: true)
 
     // Na co se aplikace od spuštění už ptala. Aktivum bez ceny a kurzy, které server nemá
     // (obchod před rokem 2020), se v telefonu nikdy neobjeví – bez téhle paměti by se
     // na ně ptala při každém otevření obrazovky.
     private var pricesAskedAt: [Int: Date] = [:]        // aktivum → kdy naposledy
     private var ratesFetchedFrom: [String: Date] = [:]  // měna → od kterého dne se stahovala
+    // Totéž pro sklad v paměti (aktiva, která uživatel nedrží, a měny, ve kterých nic nemá).
+    // Musí být zvlášť: když uživatel aktivum z hledání koupí, telefon jeho cenu ještě nemá
+    // a nesmí si myslet, že se na ni před chvílí ptal.
+    private var memoryPricesAskedAt: [Int: Date] = [:]
+    private var memoryRatesFetchedFrom: [String: Date] = [:]
+    // Kdy se aplikace naposledy ptala na nové kurzy dané měny (Detail aktiva je
+    // kontroluje jen pro měnu aktiva, ne pro všechny najednou).
+    private var ratesAskedAt: [String: Date] = [:]
 
     // Jak často se kontrolují nové kurzy ČNB (vyhlašují se jednou denně).
     static let ratesCheckInterval: TimeInterval = 60 * 60
@@ -157,6 +172,11 @@ final class MarketDataService {
         cache.saveHistory(history)
         cache.saveRates(rates)
         cache.ratesCheckedAt = Date()
+        // Kurzy jsou čerstvé a starší nejsou – Detail aktiva v náhledu nic nestahuje.
+        for currency in Set(rates.map(\.currency)) {
+            ratesAskedAt[currency] = Date()
+            ratesFetchedFrom[currency] = .distantPast
+        }
         // Historie je „úplná“, aby se náhled nepokoušel stahovat ji ze serveru.
         let fullRange = HistoryRange(from: .distantPast, until: DateOnly.today)
         cache.saveHistoryRanges(Dictionary(uniqueKeysWithValues: prices.map { ($0.assetId, fullRange) }))
@@ -220,7 +240,7 @@ final class MarketDataService {
                 cache.savePrices(newPrices, checkedAt: now)
                 // Ceny za poslední dva týdny navazují na historii v telefonu – ta je teď
                 // úplná až do dneška (pokud mezera nebyla delší než dva týdny).
-                extendHistoryRanges(for: staleIds, recentFrom: recentFrom, today: today)
+                extendHistoryRanges(for: staleIds, recentFrom: recentFrom, today: today, in: cache)
                 for id in staleIds {
                     pricesAskedAt[id] = now
                 }
@@ -229,13 +249,14 @@ final class MarketDataService {
                     cache.ratesCheckedAt = now
                     for currency in currencies {
                         ratesFetchedFrom[currency] = min(ratesFetchedFrom[currency] ?? ratesFetchFrom, ratesFetchFrom)
+                        ratesAskedAt[currency] = now
                     }
                 }
                 showCached(assetIds: assetIds, currencies: currencyList, ratesFrom: ratesFrom)
             }
             // Historie až po cenách: u nového aktiva ji funkce prices teprve uloží na server.
             if includeHistory {
-                try await fetchMissingHistory(historyNeeded, recentFrom: recentFrom, today: today)
+                try await fetchMissingHistory(historyNeeded, recentFrom: recentFrom, today: today, in: cache)
                 showHistory(historyNeeded)
             }
         } catch where error.isCancellation || Task.isCancelled {
@@ -269,34 +290,121 @@ final class MarketDataService {
 
     // MARK: - Historie cen pro grafy
 
-    // Stáhne historii, která v telefonu chybí – jedním dotazem pro všechna taková aktiva.
-    private func fetchMissingHistory(_ neededFrom: [Int: Date], recentFrom: Date, today: Date) async throws {
+    // Stáhne historii, která ve skladu chybí – jedním dotazem pro všechna taková aktiva.
+    // store: telefon (aktiva uživatele), nebo sklad v paměti (ostatní aktiva).
+    private func fetchMissingHistory(_ neededFrom: [Int: Date], recentFrom: Date, today: Date,
+                                     in store: MarketDataCache) async throws {
         // Jen aktiva, která už mají cenu. Bez ceny nemá historii ani server (stáhne ji
         // funkce prices s první cenou) a zkusí se to znovu při příští kontrole.
-        let priced = Set(cache.latestPrices(for: Array(neededFrom.keys)).keys)
+        let priced = Set(store.latestPrices(for: Array(neededFrom.keys)).keys)
         let needed = neededFrom.filter { priced.contains($0.key) }
-        let ranges = cache.historyRanges(for: Array(needed.keys))
+        let ranges = store.historyRanges(for: Array(needed.keys))
         let starts = Self.historyFetchStarts(neededFrom: needed, ranges: ranges, recentFrom: recentFrom)
         guard let from = starts.values.min() else { return }
 
         let rows = try await priceProvider.priceHistory(for: Array(starts.keys).sorted(), from: from)
-        cache.saveHistory(rows)
-        // Historie těch aktiv je teď v telefonu od prvního potřebného dne až do dneška.
+        store.saveHistory(rows)
+        // Historie těch aktiv je teď ve skladu od prvního potřebného dne až do dneška.
         var updated: [Int: HistoryRange] = [:]
         for (assetId, start) in starts {
             updated[assetId] = HistoryRange(from: min(ranges[assetId]?.from ?? start, start), until: today)
         }
-        cache.saveHistoryRanges(updated)
+        store.saveHistoryRanges(updated)
     }
 
     // Po kontrole cen: aktiva, jejichž historie končí nejvýš dva týdny zpátky, ji mají
     // díky cenám za poslední dva týdny úplnou až do dneška.
-    private func extendHistoryRanges(for assetIds: [Int], recentFrom: Date, today: Date) {
+    private func extendHistoryRanges(for assetIds: [Int], recentFrom: Date, today: Date,
+                                     in store: MarketDataCache) {
         var extended: [Int: HistoryRange] = [:]
-        for (assetId, range) in cache.historyRanges(for: assetIds) where range.until >= recentFrom {
+        for (assetId, range) in store.historyRanges(for: assetIds) where range.until >= recentFrom {
             extended[assetId] = HistoryRange(from: range.from, until: today)
         }
-        cache.saveHistoryRanges(extended)
+        store.saveHistoryRanges(extended)
+    }
+
+    // MARK: - Detail aktiva
+
+    // Ceny a kurzy pro Detail aktiva, jak je má telefon (nebo paměť) – hned a bez sítě,
+    // aby se obrazovka ukázala okamžitě. from: začátek období grafu.
+    func cachedAssetPrices(for asset: Asset, from: Date, isHeld: Bool) -> AssetPrices {
+        let store = isHeld ? cache : memoryCache
+        let latest = store.latestPrices(for: [asset.id])[asset.id]?.price
+        let history = store.history(for: [asset.id], from: from)[asset.id] ?? []
+        let currency = CurrencyConverter.cnbCurrency(for: asset.currency)
+        guard currency != "CZK" else {
+            return AssetPrices(latest: latest, history: history)
+        }
+        // Kurzy od začátku období, a kdyby poslední cena byla starší, tak i od ní.
+        let ratesFrom = Self.firstNeededRateDate(firstTrade: min(from, latest?.priceDate ?? from))
+        let rates = ratesStore(for: currency, isHeld: isHeld).rates(for: [currency], from: ratesFrom)
+        return AssetPrices(latest: latest, history: history, converter: CurrencyConverter(rates: rates))
+    }
+
+    // Doplní ze serveru, co pro Detail aktiva chybí, a vrátí ceny a kurzy.
+    //   1. poslední cenu – stejně jako load nejvýš jednou za 15 minut; aktivum, které
+    //      nikdo nedrží, stáhne serverová funkce prices i s historií (počítá se do limitu),
+    //   2. historii od začátku období, když ve skladu chybí (jen jednou),
+    //   3. kurzy měny aktiva za stejné období (graf je v korunách), nové nejvýš jednou za hodinu.
+    // isHeld: uživatel aktivum drží → data se ukládají do telefonu, jinak jen do paměti.
+    // force: obnovení stažením dolů – zeptá se na cenu, i když je čerstvá.
+    func loadAssetPrices(for asset: Asset, from: Date, isHeld: Bool, force: Bool = false) async throws -> AssetPrices {
+        let store = isHeld ? cache : memoryCache
+        let id = asset.id
+        let now = Date()
+        let today = DateOnly.today
+        let recentFrom = DateOnly.calendar.date(byAdding: .day, value: -Self.recentDays, to: today) ?? today
+
+        // 1. Poslední cena (a ceny za poslední dva týdny).
+        let askedAt = isHeld ? pricesAskedAt[id] : memoryPricesAskedAt[id]
+        let lastAsked = [store.latestPrices(for: [id])[id]?.checkedAt, askedAt].compactMap { $0 }.max()
+        if force || Self.needsPriceCheck(checkedAt: lastAsked, now: now) {
+            let recent = try await priceProvider.recentPrices(for: [id], since: recentFrom)
+            store.savePrices(recent, checkedAt: now)
+            extendHistoryRanges(for: [id], recentFrom: recentFrom, today: today, in: store)
+            if isHeld {
+                pricesAskedAt[id] = now
+            } else {
+                memoryPricesAskedAt[id] = now
+            }
+        }
+
+        // 2. Historie od začátku období.
+        try await fetchMissingHistory([id: from], recentFrom: recentFrom, today: today, in: store)
+
+        // 3. Kurzy měny aktiva (koruny se nepřepočítávají).
+        let currency = CurrencyConverter.cnbCurrency(for: asset.currency)
+        if currency != "CZK" {
+            let inPhone = isInPhone(currency, isHeld: isHeld)
+            let ratesStore = inPhone ? cache : memoryCache
+            let latestDate = store.latestPrices(for: [id])[id]?.price.priceDate
+            var coverage: [String: (first: Date, last: Date)] = [:]
+            coverage[currency] = ratesStore.rateCoverage(for: currency)
+            let start = Self.ratesFetchStart(currencies: [currency], firstTrade: min(from, latestDate ?? from),
+                                             coverage: coverage,
+                                             fetchedFrom: inPhone ? ratesFetchedFrom : memoryRatesFetchedFrom,
+                                             checkedAt: ratesAskedAt[currency], now: now)
+            if let start {
+                ratesStore.saveRates(try await Self.exchangeRates(for: [currency], from: start))
+                ratesAskedAt[currency] = now
+                if inPhone {
+                    ratesFetchedFrom[currency] = min(ratesFetchedFrom[currency] ?? start, start)
+                } else {
+                    memoryRatesFetchedFrom[currency] = min(memoryRatesFetchedFrom[currency] ?? start, start)
+                }
+            }
+        }
+        return cachedAssetPrices(for: asset, from: from, isHeld: isHeld)
+    }
+
+    // Ukládají se kurzy měny do telefonu? Ano, když uživatel aktivum drží, nebo když
+    // telefon kurzy té měny už má (uživatel v ní obchoduje). Jinak jen do paměti.
+    private func isInPhone(_ currency: String, isHeld: Bool) -> Bool {
+        isHeld || cache.rateCoverage(for: currency) != nil
+    }
+
+    private func ratesStore(for currency: String, isHeld: Bool) -> MarketDataCache {
+        isInPhone(currency, isHeld: isHeld) ? cache : memoryCache
     }
 
     // MARK: - Kurz pro formulář transakce
@@ -427,4 +535,11 @@ final class MarketDataService {
             }
         }
     }
+}
+
+// Ceny a kurzy pro Detail aktiva.
+struct AssetPrices {
+    var latest: PricePoint?           // poslední známá cena (v měně aktiva), nil = server ji nemá
+    var history: [PricePoint] = []    // denní ceny od začátku období grafu, od nejstarší
+    var converter = CurrencyConverter(rates: [])   // kurzy měny aktiva za stejné období
 }

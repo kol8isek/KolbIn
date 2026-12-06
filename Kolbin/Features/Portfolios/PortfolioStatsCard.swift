@@ -41,9 +41,11 @@ struct PortfolioStatsCard: View {
 // isCompact: menší písmo a okraje pro tři dlaždice vedle sebe (souhrn v Portfoliích).
 struct StatTile: View {
     let title: String
-    let value: Decimal
+    let value: Decimal?            // nil = zatím nejde spočítat (chybí cena nebo kurz) → „–“
     var isProfit = false
     var isCompact = false
+    var unit: String? = nil        // množství místo částky: „20 ks“, „0,004 BTC“ (Detail aktiva)
+    var percent: Decimal? = nil    // u zisku ještě procento pod částkou („+30,2 %“)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -52,14 +54,18 @@ struct StatTile: View {
                 .foregroundStyle(Color(.textSecondary))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-            Text(value, format: isProfit
-                 ? .currency(code: "CZK").precision(.fractionLength(0)).sign(strategy: .always(showZero: false))
-                 : .currency(code: "CZK").precision(.fractionLength(0)))
+            valueText
                 .textStyle(isCompact ? .textBold : .heading3)
                 .monospacedDigit()
                 .foregroundStyle(color)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
+            if let percent {
+                Text(percent, format: .percent.precision(.fractionLength(1)).sign(strategy: .always(includingZero: false)))
+                    .textStyle(.smallBold)
+                    .monospacedDigit()
+                    .foregroundStyle(color)
+            }
         }
         .padding(isCompact ? 12 : 14)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -67,8 +73,21 @@ struct StatTile: View {
         .accessibilityElement(children: .combine)
     }
 
+    private var valueText: Text {
+        guard let value else {
+            return Text("–")
+        }
+        if let unit {
+            // Kryptoměny mají i desetiny (0,004 BTC), proto až 8 desetinných míst.
+            return Text("\(value, format: .number.precision(.fractionLength(0...8))) \(unit)")
+        }
+        return Text(value, format: isProfit
+                    ? .currency(code: "CZK").precision(.fractionLength(0)).sign(strategy: .always(showZero: false))
+                    : .currency(code: "CZK").precision(.fractionLength(0)))
+    }
+
     private var color: Color {
-        guard isProfit, value != 0 else { return Color(.textPrimary) }
+        guard isProfit, let value, value != 0 else { return Color(.textPrimary) }
         return value > 0 ? Color(.statusPositive) : Color(.statusNegative)
     }
 }
