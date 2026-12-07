@@ -362,6 +362,7 @@ struct PortfoliosView: View {
         .environment(MarketDataService(prices: SampleData.prices, rates: SampleData.rates))
         .environment(WatchlistService(watchlists: SampleData.watchlists, items: SampleData.watchlistItems,
                                       assets: SampleData.assets))
+        .environment(PriceAlertService(alerts: SampleData.priceAlerts, assets: SampleData.assets))
         .environment(\.locale, Locale(identifier: "cs_CZ"))
 }
 
@@ -372,5 +373,6 @@ struct PortfoliosView: View {
         .environment(MarketDataService(prices: [], rates: []))
         .environment(WatchlistService(watchlists: SampleData.watchlists, items: SampleData.watchlistItems,
                                       assets: SampleData.assets))
+        .environment(PriceAlertService(alerts: SampleData.priceAlerts, assets: SampleData.assets))
         .preferredColorScheme(.dark)
 }

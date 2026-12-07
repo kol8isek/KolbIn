@@ -5,6 +5,9 @@ import SwiftUI
 struct Chip: View {
     let title: String
     let isSelected: Bool
+    // Roztáhnout čip na šířku, kterou mu dá řádek (rychlé volby v Novém upozornění
+    // mají všechny stejnou šířku).
+    var fillsWidth = false
     let action: () -> Void
 
     var body: some View {
@@ -16,7 +19,7 @@ struct Chip: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
                 // Výška 36 bodů jako ve Figmě; při velkém písmu se čip zvětší.
-                .frame(minHeight: 36)
+                .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: 36)
                 .background(isSelected ? Color(.buttonPrimary) : Color(.bgSurface), in: Capsule())
                 .overlay {
                     // Nevybraný čip má okraj, aby byl vidět i na bílé kartě.

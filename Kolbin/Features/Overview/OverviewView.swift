@@ -447,6 +447,7 @@ private struct QuickActionButton: View {
                                        history: SampleData.priceHistory, intraday: SampleData.intraday))
         .environment(WatchlistService(watchlists: SampleData.watchlists, items: SampleData.watchlistItems,
                                       assets: SampleData.assets))
+        .environment(PriceAlertService(alerts: SampleData.priceAlerts, assets: SampleData.assets))
         .environment(\.locale, Locale(identifier: "cs_CZ"))
 }
 
@@ -457,5 +458,6 @@ private struct QuickActionButton: View {
         .environment(MarketDataService(prices: [], rates: []))
         .environment(WatchlistService(watchlists: SampleData.watchlists, items: SampleData.watchlistItems,
                                       assets: SampleData.assets))
+        .environment(PriceAlertService(alerts: SampleData.priceAlerts, assets: SampleData.assets))
         .preferredColorScheme(.dark)
 }

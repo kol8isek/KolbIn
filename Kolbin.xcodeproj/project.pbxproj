@@ -137,6 +137,14 @@
 		0A20000000000000000000AS /* WatchlistMenuItems.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AS /* WatchlistMenuItems.swift */; };
 		0A20000000000000000000AT /* WatchlistFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AT /* WatchlistFormView.swift */; };
 		0A20000000000000000000AU /* WatchlistTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AU /* WatchlistTests.swift */; };
+		0A20000000000000000000AV /* PriceAlert.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AV /* PriceAlert.swift */; };
+		0A20000000000000000000AW /* PriceAlertCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AW /* PriceAlertCheck.swift */; };
+		0A20000000000000000000AX /* AlertNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AX /* AlertNotifications.swift */; };
+		0A20000000000000000000AY /* PriceAlertService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AY /* PriceAlertService.swift */; };
+		0A20000000000000000000AZ /* PriceAlertTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000AZ /* PriceAlertTests.swift */; };
+		0A20000000000000000000B0 /* PriceAlertChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000B0 /* PriceAlertChart.swift */; };
+		0A20000000000000000000B1 /* PriceAlertFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000B1 /* PriceAlertFormView.swift */; };
+		0A20000000000000000000B2 /* PriceAlertsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A10000000000000000000B2 /* PriceAlertsSection.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -282,6 +290,14 @@
 		0A10000000000000000000AS /* WatchlistMenuItems.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchlistMenuItems.swift; sourceTree = "<group>"; };
 		0A10000000000000000000AT /* WatchlistFormView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchlistFormView.swift; sourceTree = "<group>"; };
 		0A10000000000000000000AU /* WatchlistTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchlistTests.swift; sourceTree = "<group>"; };
+		0A10000000000000000000AV /* PriceAlert.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceAlert.swift; sourceTree = "<group>"; };
+		0A10000000000000000000AW /* PriceAlertCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceAlertCheck.swift; sourceTree = "<group>"; };
+		0A10000000000000000000AX /* AlertNotifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlertNotifications.swift; sourceTree = "<group>"; };
+		0A10000000000000000000AY /* PriceAlertService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceAlertService.swift; sourceTree = "<group>"; };
+		0A10000000000000000000AZ /* PriceAlertTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceAlertTests.swift; sourceTree = "<group>"; };
+		0A10000000000000000000B0 /* PriceAlertChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceAlertChart.swift; sourceTree = "<group>"; };
+		0A10000000000000000000B1 /* PriceAlertFormView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceAlertFormView.swift; sourceTree = "<group>"; };
+		0A10000000000000000000B2 /* PriceAlertsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceAlertsSection.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -356,6 +372,7 @@
 				0A10000000000000000000AH /* IntradayChartTests.swift */,
 				0A10000000000000000000AM /* PortfolioCompositionTests.swift */,
 				0A10000000000000000000AU /* WatchlistTests.swift */,
+				0A10000000000000000000AZ /* PriceAlertTests.swift */,
 			);
 			path = KolbinTests;
 			sourceTree = "<group>";
@@ -424,6 +441,7 @@
 				0A1000000000000000000099 /* MarketData.swift */,
 				0A10000000000000000000A2 /* CachedMarketData.swift */,
 				0A10000000000000000000AN /* Watchlist.swift */,
+				0A10000000000000000000AV /* PriceAlert.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -447,6 +465,9 @@
 				0A10000000000000000000AI /* PortfolioComposition.swift */,
 				0A10000000000000000000AO /* WatchlistService.swift */,
 				0A10000000000000000000AP /* WatchlistEntry.swift */,
+				0A10000000000000000000AW /* PriceAlertCheck.swift */,
+				0A10000000000000000000AX /* AlertNotifications.swift */,
+				0A10000000000000000000AY /* PriceAlertService.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -557,6 +578,9 @@
 				0A1000000000000000000057 /* WatchlistView.swift */,
 				0A10000000000000000000AS /* WatchlistMenuItems.swift */,
 				0A10000000000000000000AT /* WatchlistFormView.swift */,
+				0A10000000000000000000B0 /* PriceAlertChart.swift */,
+				0A10000000000000000000B1 /* PriceAlertFormView.swift */,
+				0A10000000000000000000B2 /* PriceAlertsSection.swift */,
 			);
 			path = Watchlist;
 			sourceTree = "<group>";
@@ -794,6 +818,13 @@
 				0A20000000000000000000AR /* Sparkline.swift in Sources */,
 				0A20000000000000000000AS /* WatchlistMenuItems.swift in Sources */,
 				0A20000000000000000000AT /* WatchlistFormView.swift in Sources */,
+				0A20000000000000000000AV /* PriceAlert.swift in Sources */,
+				0A20000000000000000000AW /* PriceAlertCheck.swift in Sources */,
+				0A20000000000000000000AX /* AlertNotifications.swift in Sources */,
+				0A20000000000000000000AY /* PriceAlertService.swift in Sources */,
+				0A20000000000000000000B0 /* PriceAlertChart.swift in Sources */,
+				0A20000000000000000000B1 /* PriceAlertFormView.swift in Sources */,
+				0A20000000000000000000B2 /* PriceAlertsSection.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -817,6 +848,7 @@
 				0A20000000000000000000AH /* IntradayChartTests.swift in Sources */,
 				0A20000000000000000000AM /* PortfolioCompositionTests.swift in Sources */,
 				0A20000000000000000000AU /* WatchlistTests.swift in Sources */,
+				0A20000000000000000000AZ /* PriceAlertTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

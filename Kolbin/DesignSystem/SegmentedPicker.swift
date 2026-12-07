@@ -34,6 +34,9 @@ struct SegmentedPicker<Option: SegmentOption>: View {
     // přepínač ji jen čte a mění.
     @Binding var selection: Option
     var surface: Surface = .card
+    // Počet za popiskem možnosti, např. „Upozornění (4)“. Možnost bez počtu nebo
+    // s nulou ho nemá.
+    var counts: [Option: Int] = [:]
 
     // Jmenný prostor pro matchedGeometryEffect: díky němu SwiftUI pozná, že bílá
     // kapsle u staré a nové možnosti je „ta samá“, a plynule ji přesune.
@@ -64,7 +67,7 @@ struct SegmentedPicker<Option: SegmentOption>: View {
                 selection = option
             }
         } label: {
-            Text(option.title)
+            Text(label(for: option))
                 .textStyle(.descriptionBold)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)   // při velkém písmu se popisek raději trochu zmenší
@@ -84,8 +87,20 @@ struct SegmentedPicker<Option: SegmentOption>: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(option.spokenTitle)
+        .accessibilityLabel(spokenLabel(for: option))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    // „Upozornění (4)“, nebo jen „Upozornění“, když počet není.
+    private func label(for option: Option) -> String {
+        guard let count = counts[option], count > 0 else { return option.title }
+        return "\(option.title) (\(count.formatted()))"
+    }
+
+    // Pro VoiceOver bez závorek: „Upozornění, 4“.
+    private func spokenLabel(for option: Option) -> String {
+        guard let count = counts[option], count > 0 else { return option.spokenTitle }
+        return "\(option.spokenTitle), \(count.formatted())"
     }
 
     // Vybraná možnost je bílá kapsle; na kartě navíc se stínem karty.

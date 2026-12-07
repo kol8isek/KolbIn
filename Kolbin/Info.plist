@@ -6,6 +6,8 @@
   CFBundleURLTypes: vlastní adresa io.github.kol8isek.portfolio://…, kterou se odkaz
   pro obnovu hesla z e-mailu vrátí do aplikace.
   NSFaceIDUsageDescription: text v systémovém dotazu, jestli aplikace smí používat Face ID.
+  BGTaskSchedulerPermittedIdentifiers a UIBackgroundModes (fetch): aplikace smí na pozadí
+  zkontrolovat cenová upozornění (úloha s tímto názvem, viz AlertNotifications).
 -->
 <plist version="1.0">
 <dict>
@@ -22,5 +24,13 @@
 	</array>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Face ID odemyká aplikaci, aby se k vašim investicím nedostal nikdo jiný.</string>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>io.github.kol8isek.portfolio.kontrola-upozorneni</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
 </dict>
 </plist>

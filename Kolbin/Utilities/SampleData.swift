@@ -136,6 +136,20 @@ enum SampleData {
         WatchlistItem(watchlistId: 2, assetId: 1, sortOrder: 0, addedAt: date(2026, 12, 3)),
     ]
 
+    // Cenová upozornění (Sledované, část Upozornění). Cíle jsou kousek od ukázkových cen:
+    // Apple 238,40 USD ≈ 5 512 Kč, bitcoin 96 500 USD, ETF 106,12 EUR. Poslední upozornění
+    // je splněné, ETF má vypnuté.
+    static let priceAlerts: [PriceAlert] = [
+        PriceAlert(id: 1, assetId: 1, targetPrice: 5700, currency: "CZK", direction: .above, isActive: true,
+                   createdAt: date(2026, 12, 2), triggeredAt: nil),
+        PriceAlert(id: 2, assetId: 14, targetPrice: 90_000, currency: "USD", direction: .below, isActive: true,
+                   createdAt: date(2026, 12, 3), triggeredAt: nil),
+        PriceAlert(id: 3, assetId: 10, targetPrice: 110, currency: "EUR", direction: .above, isActive: false,
+                   createdAt: date(2026, 11, 30), triggeredAt: nil),
+        PriceAlert(id: 4, assetId: 1, targetPrice: 5300, currency: "CZK", direction: .below, isActive: false,
+                   createdAt: date(2026, 11, 20), triggeredAt: date(2026, 12, 4)),
+    ]
+
     // Den obchodu z textu, stejně jako přichází z databáze.
     private static func tradeDate(_ text: String) -> Date {
         DateOnly.date(from: text) ?? Date()

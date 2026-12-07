@@ -176,9 +176,10 @@ final class MarketDataService {
     private(set) var history: [Int: [PricePoint]] = [:]
     var loadError: String?
 
-    // Aktiva ve watchlistech. Telefon drží jejich data stejně jako data držených aktiv,
-    // proto je úklid v load nesmaže. Nastavuje je MainTabView, jakmile se watchlisty
-    // načtou; nil = ještě se nenačetly a úklid počká, aby nesmazal sledovaná aktiva.
+    // Aktiva ve watchlistech a aktiva s nesplněným cenovým upozorněním. Telefon drží
+    // jejich data stejně jako data držených aktiv, proto je úklid v load nesmaže.
+    // Nastavuje je MainTabView, jakmile se watchlisty i upozornění načtou; nil = ještě
+    // se nenačetly a úklid počká, aby nesmazal sledovaná aktiva.
     var watchedAssetIds: Set<Int>?
 
     // Kolik načítání ze serveru právě běží. Nové může začít, než předchozí skončí,

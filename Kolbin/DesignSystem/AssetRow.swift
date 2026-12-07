@@ -17,6 +17,7 @@ struct AssetRow: View {
     var change: Decimal? = nil  // změna jako podíl: 0,024 znamená 2,4 %
     var valueDecimals = 0       // desetinná místa hodnoty; levná aktiva mají cenu s haléři
     var chartPoints: [ValuePoint]? = nil  // malý graf mezi názvem a hodnotou; nil = bez grafu
+    var hasAlert = false        // zvonek za názvem: aktivum má zapnuté cenové upozornění
 
     // Velikost textu nastavená v telefonu (Dynamic Type).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -34,9 +35,17 @@ struct AssetRow: View {
 
             layout {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(name)
-                        .textStyle(.textBold)
-                        .foregroundStyle(Color(.textPrimary))
+                    HStack(spacing: 4) {
+                        Text(name)
+                            .textStyle(.textBold)
+                            .foregroundStyle(Color(.textPrimary))
+                        if hasAlert {
+                            Image(systemName: "bell")
+                                .iconFont(size: 13, weight: .semibold)
+                                .foregroundStyle(Color(.textBrand))
+                                .accessibilityLabel("Nastavené cenové upozornění")
+                        }
+                    }
                     Text(detail)
                         .textStyle(.descriptionRegular)
                         .foregroundStyle(Color(.textSecondary))

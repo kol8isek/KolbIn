@@ -211,7 +211,7 @@ Každý krok končí aplikací, která jde spustit.
 **5. Sledování (funkce 9, 10)**
 
 - [x] 5.1 (6. 12. 2026) Sledované: watchlisty, přepínač „Seznamy | Upozornění“.
-- [ ] 5.2 Nové upozornění a Cenová upozornění; lokální notifikace a kontrola cen na pozadí (BGAppRefreshTask). Splněné upozornění se neopakuje.
+- [x] 5.2 (7. 12. 2026) Nové upozornění a Cenová upozornění; lokální notifikace a kontrola cen na pozadí (BGAppRefreshTask). Splněné upozornění se neopakuje.
 
 **6. Novinky (funkce 11)**
 
@@ -223,7 +223,7 @@ Každý krok končí aplikací, která jde spustit.
 - [ ] 7.2 Daňové podklady: FIFO, dividendy a poplatky, export CSV, trvale viditelné upozornění (funkce 12).
 - [ ] 7.3 Import výpisu: profily importu, náhled nových, duplicitních a nerozpoznaných řádků (funkce 13).
 - [ ] 7.4 Přidání dat („Jak chcete začít?“ po registraci) a ukázkový režim (funkce 15).
-- [ ] 7.5 Až zbude čas: záloha a obnova (funkce 14), napojení na Trading 212 (funkce 16).
+- [ ] 7.5 Až zbude čas: záloha a obnova (funkce 14), napojení na Trading 212 (funkce 16), měna celé aplikace (CZK, EUR, USD ve Více, uložená v `profile.base_currency`; přepočet přes koruny kurzy ČNB podle stejných pravidel, daňové podklady zůstanou v Kč). Měnu aplikace nejdřív doplním do požadavků.
 
 **8. Před odevzdáním**
 

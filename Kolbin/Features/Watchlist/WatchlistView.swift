@@ -8,9 +8,14 @@ import SwiftUI
 // Seznam jde založit (+ nahoře nebo čip Nový), podržením čipu přejmenovat nebo smazat.
 // Firmu do seznamu přidá tlačítko Přidat firmu do seznamu (hledání aktiv) nebo
 // hvězdička v Detailu aktiva, podržením řádku se ze seznamu odebere. Klepnutí na řádek
-// otevře Detail aktiva. Část Upozornění přibude v kroku 5.2.
+// otevře Detail aktiva. Zvonek u firmy znamená zapnuté cenové upozornění.
+//
+// Část Upozornění (PriceAlertsSection) ukazuje cenová upozornění (funkce 10). Tlačítko +
+// v ní otevře hledání aktiv a potom okno Nové upozornění. Ceny firem ze seznamů
+// i firem s upozorněním se načítají najednou a po načtení se upozornění zkontrolují.
 struct WatchlistView: View {
     @Environment(WatchlistService.self) private var service
+    @Environment(PriceAlertService.self) private var alertService
     @Environment(MarketDataService.self) private var marketData
 
     // Část obrazovky pod přepínačem.
@@ -30,6 +35,10 @@ struct WatchlistView: View {
     // Seznam, u kterého se čeká na potvrzení smazání.
     @State private var watchlistToDelete: Watchlist?
     @State private var isAddingAsset = false
+    // Hledání aktiva pro nové upozornění a aktivum, pro které se otevře Nové upozornění.
+    @State private var isPickingAlertAsset = false
+    @State private var pickedAlertAsset: Asset?
+    @State private var alertAsset: Asset?
     // Chyba při změně seznamu (smazání, přidání nebo odebrání firmy).
     @State private var actionError: String?
 
@@ -41,13 +50,18 @@ struct WatchlistView: View {
                 .navigationTitle("Sledované")
                 .toolbar {
                     if service.hasLoaded {
+                        // V části Seznamy přidá + nový seznam, v části Upozornění nové upozornění.
                         ToolbarItem(placement: .topBarTrailing) {
                             Button {
-                                isCreating = true
+                                if section == .lists {
+                                    isCreating = true
+                                } else {
+                                    isPickingAlertAsset = true
+                                }
                             } label: {
                                 Image(systemName: "plus")
                             }
-                            .accessibilityLabel("Nový seznam")
+                            .accessibilityLabel(section == .lists ? "Nový seznam" : "Nové upozornění")
                         }
                     }
                 }
@@ -76,6 +90,19 @@ struct WatchlistView: View {
                         }
                     }
                 }
+                // Nové upozornění: nejdřív hledání aktiva. Okno Nové upozornění se otevře až
+                // po zavření hledání (onDismiss) – dvě okna přes sebe naráz otevřít nejde.
+                .sheet(isPresented: $isPickingAlertAsset, onDismiss: {
+                    alertAsset = pickedAlertAsset
+                    pickedAlertAsset = nil
+                }) {
+                    AssetPickerView { asset in
+                        pickedAlertAsset = asset
+                    }
+                }
+                .sheet(item: $alertAsset) { asset in
+                    PriceAlertFormView(asset: asset)
+                }
                 // presenting: okno dostane vybraný seznam a pracuje s ním, i když se výběr
                 // při zavírání okna vynuluje.
                 .alert("Smazat seznam?", isPresented: isConfirmingDelete, presenting: watchlistToDelete) { watchlist in
@@ -103,8 +130,9 @@ struct WatchlistView: View {
                         await service.load()
                     }
                 }
-                // Ceny při otevření a po každé změně sledovaných aktiv (přidání, odebrání).
-                .task(id: service.watchedAssetIds) {
+                // Ceny při otevření a po každé změně sledovaných aktiv (přidání, odebrání,
+                // nové upozornění).
+                .task(id: priceAssetIds) {
                     await loadPrices(force: false)
                 }
         }
@@ -119,13 +147,15 @@ struct WatchlistView: View {
                         .textStyle(.descriptionRegular)
                         .foregroundStyle(Color(.textSecondary))
 
-                    SegmentedPicker(selection: $section)
+                    // „Upozornění (4)“ – počet nesplněných upozornění.
+                    SegmentedPicker(selection: $section,
+                                    counts: [.alerts: alertService.pendingAlerts.count])
 
                     switch section {
                     case .lists:
                         lists
                     case .alerts:
-                        alertsPlaceholder
+                        PriceAlertsSection(prices: prices)
                     }
                 }
                 .padding(.horizontal, Spacing.screenPadding)
@@ -137,6 +167,7 @@ struct WatchlistView: View {
                 // a kurzy, které má telefon čerstvé.
                 await Task {
                     await service.load()
+                    await alertService.load()
                     await loadPrices(force: true)
                 }.value
             }
@@ -313,7 +344,8 @@ struct WatchlistView: View {
                                      change: entry.dailyChange,
                                      // Levná aktiva (pod 100 Kč) s haléři, jinak celé koruny.
                                      valueDecimals: (entry.czkPrice ?? 0) < 100 ? 2 : 0,
-                                     chartPoints: entry.monthPoints)
+                                     chartPoints: entry.monthPoints,
+                                     hasAlert: alertService.hasWaitingAlert(for: entry.asset.id))
                         }
                         .buttonStyle(PressableButtonStyle())
                         // Menu po podržení prstu na řádku.
@@ -327,6 +359,14 @@ struct WatchlistView: View {
                             RowDivider(leading: 72)
                         }
                     }
+                }
+
+                // Vysvětlení zvonku, jen když ho některá firma v seznamu má.
+                if entries.contains(where: { alertService.hasWaitingAlert(for: $0.asset.id) }) {
+                    Label("Zvonek u firmy znamená nastavené cenové upozornění.", systemImage: "bell")
+                        .textStyle(.descriptionRegular)
+                        .foregroundStyle(Color(.textTertiary))
+                        .padding(.horizontal, 4)
                 }
             }
         }
@@ -373,25 +413,18 @@ struct WatchlistView: View {
         return "\(asset.displaySymbol) · \(asset.assetType.title)"
     }
 
-    // MARK: - Upozornění
-
-    // Místo pro cenová upozornění (krok 5.2).
-    private var alertsPlaceholder: some View {
-        Card {
-            Label("Připravujeme", systemImage: "bell")
-                .textStyle(.textBold)
-                .foregroundStyle(Color(.textPrimary))
-            Text("Cenová upozornění se tu objeví v další verzi aplikace.")
-                .textStyle(.textRegular)
-                .foregroundStyle(Color(.textSecondary))
-        }
-    }
-
     // MARK: - Načítání a změny
 
-    // Ceny a kurzy všech sledovaných aktiv: nejdřív z telefonu, co chybí, doplní server.
+    // Aktiva, jejichž ceny záložka potřebuje: firmy ze seznamů a firmy s nesplněným
+    // upozorněním (karty upozornění ukazují aktuální cenu).
+    private var priceAssetIds: Set<Int> {
+        (service.watchedAssetIds ?? []).union(alertService.trackedAssetIds ?? [])
+    }
+
+    // Ceny a kurzy všech těchto aktiv: nejdřív z telefonu, co chybí, doplní server.
+    // Potom se zkontrolují upozornění – i když server neodpověděl, podle uložených cen.
     private func loadPrices(force: Bool) async {
-        let assets = (service.watchedAssetIds ?? []).sorted().compactMap { service.assets[$0] }
+        let assets = priceAssetIds.sorted().compactMap { service.assets[$0] ?? alertService.assets[$0] }
         guard !assets.isEmpty else { return }
         prices = marketData.cachedWatchlistPrices(for: assets)
         runningLoads += 1
@@ -401,11 +434,13 @@ struct WatchlistView: View {
             pricesError = nil
         } catch where error.isCancellation || Task.isCancelled {
             // Zrušené načítání (změna seznamu, odchod ze záložky) není chyba.
+            return
         } catch {
             pricesError = error is URLError
                 ? "Nejste připojeni k internetu. Ukazujeme naposledy uložené ceny."
                 : "Ceny se nepodařilo načíst. Zkuste to prosím znovu."
         }
+        await alertService.check(prices: prices)
     }
 
     private func add(_ asset: Asset, to watchlist: Watchlist) {
@@ -494,6 +529,7 @@ enum WatchlistSection: SegmentOption {
                                        history: SampleData.priceHistory))
         .environment(PortfolioService(portfolios: SampleData.portfolios, brokers: SampleData.brokers))
         .environment(TransactionService(transactions: SampleData.transactions, assets: SampleData.assets))
+        .environment(PriceAlertService(alerts: SampleData.priceAlerts, assets: SampleData.assets))
         .environment(\.locale, Locale(identifier: "cs_CZ"))
 }
 
@@ -503,5 +539,6 @@ enum WatchlistSection: SegmentOption {
         .environment(MarketDataService(prices: [], rates: []))
         .environment(PortfolioService(portfolios: [], brokers: []))
         .environment(TransactionService(transactions: [], assets: []))
+        .environment(PriceAlertService(alerts: [], assets: []))
         .preferredColorScheme(.dark)
 }

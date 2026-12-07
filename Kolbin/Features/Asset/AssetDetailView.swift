@@ -8,8 +8,9 @@ import SwiftUI
 // nejdřív z telefonu a co chybí, doplní server (MarketDataService.loadAssetPrices).
 // Graf 1D ukazuje ceny během posledního obchodního dne po 15 minutách (loadIntraday).
 // Hvězdička nahoře i tlačítko Sledovat otevřou nabídku seznamů sledovaných: klepnutím
-// na seznam se aktivum do něj přidá, nebo z něj odebere. Upozornění přibude v kroku 5.2
-// (zatím je tlačítko šedé) a novinky v kroku 6.1.
+// na seznam se aktivum do něj přidá, nebo z něj odebere. Tlačítko Upozornění otevře okno
+// Nové upozornění (plný zvonek = aktivum už má zapnuté upozornění). Novinky přibudou
+// v kroku 6.1.
 struct AssetDetailView: View {
     let asset: Asset
 
@@ -17,6 +18,7 @@ struct AssetDetailView: View {
     @Environment(TransactionService.self) private var transactionService
     @Environment(MarketDataService.self) private var marketData
     @Environment(WatchlistService.self) private var watchlistService
+    @Environment(PriceAlertService.self) private var alertService
     @Environment(\.locale) private var locale
     // Velikost textu nastavená v telefonu (Dynamic Type).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -34,6 +36,7 @@ struct AssetDetailView: View {
     @State private var isAddingTransaction = false
     // Je otevřený formulář nového seznamu sledovaných (položka Nový seznam… v nabídce)?
     @State private var isCreatingWatchlist = false
+    @State private var isCreatingAlert = false
     // Chyba při přidání do seznamu nebo odebrání ze seznamu (česká hláška).
     @State private var watchlistError: String?
 
@@ -101,8 +104,9 @@ struct AssetDetailView: View {
         }
         // Načte se při otevření, při změně období, po změně transakcí (nová transakce
         // změní pozice a aktivum se může stát drženým) a po přidání do seznamu
-        // sledovaných nebo odebrání z posledního seznamu.
-        .task(id: LoadKey(period: period, transactions: transactionService.transactions, isWatched: isWatched)) {
+        // sledovaných nebo odebrání z posledního seznamu (stejně tak u upozornění).
+        .task(id: LoadKey(period: period, transactions: transactionService.transactions, isWatched: isWatched,
+                          hasAlert: hasAlert)) {
             await load(force: false)
         }
         // Seznamy se načítají po přihlášení. Když se to tehdy nepovedlo (bez internetu),
@@ -117,6 +121,9 @@ struct AssetDetailView: View {
         }
         .sheet(isPresented: $isAddingTransaction) {
             TransactionFormView(transaction: nil, asset: asset, portfolioId: preselectedPortfolioId)
+        }
+        .sheet(isPresented: $isCreatingAlert) {
+            PriceAlertFormView(asset: asset)
         }
         // Nový seznam z nabídky: aktivum se do něj po založení rovnou přidá.
         .sheet(isPresented: $isCreatingWatchlist) {
@@ -137,6 +144,7 @@ struct AssetDetailView: View {
         let period: ChartPeriod
         let transactions: [Transaction]
         let isWatched: Bool
+        let hasAlert: Bool
     }
 
     private var isLoading: Bool {
@@ -153,12 +161,17 @@ struct AssetDetailView: View {
         watchlistService.isWatched(asset.id)
     }
 
+    // Má aktivum nesplněné cenové upozornění (zapnuté nebo vypnuté)?
+    private var hasAlert: Bool {
+        alertService.trackedAssetIds?.contains(asset.id) == true
+    }
+
     private func load(force: Bool) async {
         let from = AssetChart.startDate(for: period, today: DateOnly.today)
         let isHeld = isHeld
-        // Data aktiv, která uživatel drží nebo sleduje, se ukládají do telefonu, ostatních
-        // jen do paměti.
-        let isTracked = isHeld || isWatched
+        // Data aktiv, která uživatel drží, sleduje nebo má s upozorněním, se ukládají
+        // do telefonu, ostatních jen do paměti.
+        let isTracked = isHeld || isWatched || hasAlert
         // Nejdřív to, co má telefon – obrazovka se ukáže hned, bez čekání na síť.
         // Výjimka: aktivum, které uživatel právě přidal do seznamu, telefon ještě nemá
         // (bylo jen v paměti). Pak zůstanou dosavadní ceny, dokud je server nedoplní,
@@ -522,13 +535,13 @@ struct AssetDetailView: View {
             Label("Transakce", systemImage: "plus")
         }
 
-        // Cenová upozornění přibudou v kroku 5.2, do té doby je tlačítko šedé.
+        // Otevře Nové upozornění. Plný zvonek: aktivum už má zapnuté upozornění
+        // (všechna upozornění jsou ve Sledovaných v části Upozornění).
         Button {
+            isCreatingAlert = true
         } label: {
-            Label("Upozornění", systemImage: "bell")
+            Label("Upozornění", systemImage: alertService.hasWaitingAlert(for: asset.id) ? "bell.fill" : "bell")
         }
-        .disabled(true)
-        .accessibilityHint("Cenová upozornění připravujeme.")
 
         // Stejná nabídka seznamů jako hvězdička nahoře. menuStyle(.button): nabídka
         // vypadá jako tlačítko a přebírá jeho styl (AppButtonStyle v actionButtons).
@@ -650,6 +663,7 @@ private struct InformationRow: View {
                                    history: SampleData.priceHistory, intraday: SampleData.intraday))
     .environment(WatchlistService(watchlists: SampleData.watchlists, items: SampleData.watchlistItems,
                                   assets: SampleData.assets))
+    .environment(PriceAlertService(alerts: SampleData.priceAlerts, assets: SampleData.assets))
     .environment(\.locale, Locale(identifier: "cs_CZ"))
 }
 
@@ -663,6 +677,7 @@ private struct InformationRow: View {
                                    history: SampleData.priceHistory, intraday: SampleData.intraday))
     .environment(WatchlistService(watchlists: SampleData.watchlists, items: SampleData.watchlistItems,
                                   assets: SampleData.assets))
+    .environment(PriceAlertService(alerts: SampleData.priceAlerts, assets: SampleData.assets))
     .environment(\.locale, Locale(identifier: "cs_CZ"))
     .preferredColorScheme(.dark)
 }

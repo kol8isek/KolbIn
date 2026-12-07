@@ -47,19 +47,18 @@ struct RootView: View {
             updateCoverWindow()
         }
         // Po odhlášení (i vynuceném) se smaže PIN, volby zámku a kopie tržních dat
-        // v telefonu – další uživatel začíná načisto.
+        // v telefonu a zruší se kontrola upozornění na pozadí i jejich notifikace –
+        // další uživatel začíná načisto.
         .onChange(of: account.state) { _, state in
             if state == .signedOut {
-                lock.reset()
-                MarketDataCache.shared.deleteAll()
+                resetUserData()
             }
         }
         // Odkaz pro obnovu hesla jiného účtu přihlásí jiného uživatele bez odhlášení.
         // PIN a kopie dat patřily tomu předchozímu, proto se smažou stejně jako při odhlášení.
         .onChange(of: account.userId) { oldId, newId in
             if let oldId, let newId, oldId != newId {
-                lock.reset()
-                MarketDataCache.shared.deleteAll()
+                resetUserData()
             }
         }
         // Vysvětlení po vynuceném odhlášení (pětkrát špatný PIN).
@@ -108,6 +107,14 @@ struct RootView: View {
                 SecuritySetupView(isOnboarding: true)
             }
         }
+    }
+
+    // Smaže v telefonu všechno, co patřilo odhlášenému uživateli.
+    private func resetUserData() {
+        lock.reset()
+        MarketDataCache.shared.deleteAll()
+        AlertNotifications.cancelBackgroundCheck()
+        AlertNotifications.removeAll()
     }
 
     // MARK: - Okno nad aplikací

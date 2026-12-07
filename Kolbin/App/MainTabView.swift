@@ -10,6 +10,9 @@ struct MainTabView: View {
     @State private var transactionService = TransactionService()
     @State private var marketDataService = MarketDataService()
     @State private var watchlistService = WatchlistService()
+    @State private var alertService = PriceAlertService()
+    // Fáze aplikace (na obrazovce, na pozadí) – podle ní se kontrolují upozornění.
+    @Environment(\.scenePhase) private var scenePhase
 
     // Vybraná záložka. Přehled ji mění odkazem „Vše“ u Moje účty (přepne na Portfolia).
     @State private var selectedTab = Tab.overview
@@ -41,16 +44,55 @@ struct MainTabView: View {
         .environment(transactionService)
         .environment(marketDataService)
         .environment(watchlistService)
-        // Seznamy sledovaných se načtou hned po přihlášení: hvězdička v Detailu aktiva
-        // musí vědět, co uživatel sleduje, a telefon ukládá i data sledovaných aktiv.
+        .environment(alertService)
+        // Seznamy sledovaných a cenová upozornění se načtou hned po přihlášení: hvězdička
+        // a zvonek v Detailu aktiva musí vědět, co uživatel sleduje, a telefon ukládá
+        // i data sledovaných aktiv. async let: oba dotazy běží současně, ne po sobě.
+        // Potom se upozornění rovnou zkontrolují podle aktuálních cen.
         .task {
-            await watchlistService.load()
+            async let lists: Void = watchlistService.load()
+            async let alerts: Void = alertService.load()
+            _ = await (lists, alerts)
+            await checkAlerts()
         }
-        // Úklid cen v telefonu nesmí smazat ceny sledovaných aktiv. initial: true –
-        // poprvé hned při zobrazení, pak po každé změně seznamů.
-        .onChange(of: watchlistService.watchedAssetIds, initial: true) { _, assetIds in
+        // Úklid cen v telefonu nesmí smazat ceny sledovaných aktiv ani aktiv s upozorněním.
+        // initial: true – poprvé hned při zobrazení, pak po každé změně.
+        .onChange(of: trackedAssetIds, initial: true) { _, assetIds in
             marketDataService.watchedAssetIds = assetIds
         }
+        // Návrat do aplikace: kontrola upozornění (cena se mezitím mohla změnit).
+        // Odchod na pozadí: když nějaké upozornění čeká, iOS se požádá o kontrolu
+        // na pozadí, jinak se naplánovaná kontrola zruší.
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .active:
+                Task { await checkAlerts() }
+            case .background:
+                if alertService.hasWaitingAlerts {
+                    AlertNotifications.scheduleBackgroundCheck()
+                } else {
+                    AlertNotifications.cancelBackgroundCheck()
+                }
+            default:
+                break
+            }
+        }
+    }
+
+    // Aktiva ve watchlistech a aktiva s nesplněným upozorněním; nil, dokud se obojí nenačte.
+    private var trackedAssetIds: Set<Int>? {
+        guard let watched = watchlistService.watchedAssetIds,
+              let alerts = alertService.trackedAssetIds else { return nil }
+        return watched.union(alerts)
+    }
+
+    // Zjistí, jestli uživatel nezakázal notifikace, a zkontroluje upozornění. Upozornění
+    // se pokaždé načtou znovu ze serveru – mezitím je mohl změnit jiný telefon téhož
+    // uživatele. Bez internetu zůstanou dříve načtená.
+    private func checkAlerts() async {
+        await alertService.load()
+        await alertService.refreshNotificationStatus()
+        await alertService.check(marketData: marketDataService)
     }
 }
 
